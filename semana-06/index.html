@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Programación Orientada a Objetos (Go) · Semana 6</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400;600&family=Overpass:wght@400;600;700;800;900&display=swap">
+  <link rel="stylesheet" href="../assets/presentacion.css">
+  <script src="../assets/tema.js"></script>
+</head>
+<body data-curso="poo-go" data-formato="taller">
+<div class="barra-lectura">
+  <a href="../index.html">Volver al curso</a>
+  <button type="button" class="boton" data-alternar-tema>Modo oscuro</button>
+</div>
+<main class="escenario">
+
+  <section class="diapositiva portada">
+    <div class="portada-panel">
+      <span>Semana</span>
+      <span class="semana-numero">6</span>
+      <span>de 7</span>
+    </div>
+    <div class="portada-texto">
+      <p class="curso">Programación Orientada a Objetos (Go)</p>
+      <h1>Interfaces y polimorfismo</h1>
+      <p class="objetivo">Definir una interfaz para tu sistema, entender por qué un tipo la cumple sin declararlo y dar el primer paso de tus servicios web.</p>
+      <p class="fecha">Lunes 30 de noviembre · 19:00</p>
+      <div class="recorrido-completo"></div>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Plan de hoy</h2>
+    <ol class="plan">
+      <li data-bloque="1">Pista para el Aprendizaje Práctico, tres ideas y una pregunta rápida.</li>
+      <li data-bloque="2">La IA diseña notificaciones con una interfaz; la leemos con la teoría.</li>
+      <li data-bloque="3">En salas, cada uno escribe la interfaz de su sistema con dos implementaciones. No se graba.</li>
+      <li data-bloque="4">Arranque técnico: tu primer servicio web con JSON y una prueba. Luego, voluntarios.</li>
+      <li data-bloque="5">Interfaces vacías, aserciones e incrustación; repaso y tutor de la semana 7.</li>
+    </ol>
+  </section>
+
+  <!-- ============ BLOQUE 1 · PUENTE ============ -->
+
+  <section class="diapositiva bloque" data-bloque="1">
+    <span class="numero">1</span>
+    <div class="bloque-texto">
+      <h2></h2>
+      <p class="minutos"></p>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Para el Aprendizaje Práctico de este domingo</h2>
+    <p class="pista">Fíjate en la sintaxis exacta para declarar una interfaz, en qué necesita un tipo para cumplirla (y qué no necesita), en cómo se comprueba si un valor cumple otra interfaz, en qué sirve una interfaz vacía y en cómo una interfaz incluye a otra.</p>
+    <p class="nota">Una pista, no la pregunta. El cuestionario vence el domingo 6 de diciembre, el mismo día que el Aprendizaje Autónomo 2.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Tres ideas para llevarse</h2>
+    <ul class="ideas">
+      <li data-paso="1"><span>Una <strong>interfaz</strong> es un conjunto de métodos: <code>type Notificador interface { Enviar(m string) string }</code>.</span></li>
+      <li data-paso="2"><span>Un tipo la <strong>implementa sin declararlo</strong>: basta con tener todos sus métodos con la misma firma. Puede implementar varias a la vez.</span></li>
+      <li data-paso="3"><span><strong>Polimorfismo</strong>: una función que recibe la interfaz acepta cualquier tipo que la cumpla, también los que crees mañana.</span></li>
+    </ul>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Si vienes de Java o Python</h2>
+    <table class="tabla">
+      <thead><tr><th></th><th>Java</th><th>Python</th><th>Go</th></tr></thead>
+      <tbody>
+        <tr><td>Declarar</td><td><code>interface Notificador { }</code></td><td>clase abstracta o <code>Protocol</code></td><td><code>type Notificador interface { }</code></td></tr>
+        <tr><td>Implementar</td><td><code>class Correo implements Notificador</code></td><td>heredar o <em>duck typing</em></td><td>tener los métodos; no se escribe nada más</td></tr>
+        <tr><td>Combinar</td><td><code>interface A extends B, C</code></td><td>herencia múltiple</td><td>incrustar: <code>interface { B; C }</code></td></tr>
+        <tr><td>«Cualquier cosa»</td><td><code>Object</code></td><td>cualquier variable</td><td><code>interface{}</code> o <code>any</code></td></tr>
+        <tr><td>¿Es de este tipo?</td><td><code>x instanceof Correo</code></td><td><code>isinstance(x, Correo)</code></td><td><code>c, ok := x.(Correo)</code></td></tr>
+      </tbody>
+    </table>
+    <p class="nota">En Go la palabra <code>interface</code> va después del nombre, precedida de <code>type</code>. No existen <code>implements</code> ni <code>extends</code>.</p>
+  </section>
+
+  <section class="diapositiva pregunta">
+    <p class="nota">Responde en el Forms del chat de la reunión</p>
+    <p class="enunciado">¿Qué pasa con este programa?</p>
+    <div class="dos-columnas" style="grid-template-columns: 1.5fr 1fr; align-items: center">
+    <pre style="font-size: calc(var(--u) * 2.9)"><code>type Pago interface {
+    Cobrar(monto float64) string
+}
+type Tarjeta struct{}
+
+func (t *Tarjeta) Cobrar(monto float64) string {
+    return fmt.Sprintf("tarjeta: %.2f", monto)
+}
+<span class="comentario">// en main:</span>
+var p Pago = Tarjeta{}
+fmt.Println(p.Cobrar(10))</code></pre>
+    <ol class="opciones" style="grid-template-columns: 1fr">
+      <li>Imprime tarjeta: 10.00</li>
+      <li>Imprime 10</li>
+      <li>No compila</li>
+      <li>Compila, pero falla al ejecutar</li>
+    </ol>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>¿Quién tiene el método?</h2>
+    <table class="tabla">
+      <thead><tr><th>El método se declaró con…</th><th>Lo tiene <code>Tarjeta</code></th><th>Lo tiene <code>*Tarjeta</code></th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>receptor de valor <code>(t Tarjeta)</code></td><td class="resultado">sí</td><td class="resultado">sí</td></tr>
+        <tr data-paso="2"><td>receptor puntero <code>(t *Tarjeta)</code></td><td class="resultado">no</td><td class="resultado">sí</td></tr>
+      </tbody>
+    </table>
+    <p data-paso="3">Respuesta: <mark>no compila</mark>. El compilador dice «Tarjeta does not implement Pago (method Cobrar has pointer receiver)». Se corrige con un carácter: <code>var p Pago = &amp;Tarjeta{}</code>.</p>
+    <p class="nota" data-paso="4">Con una variable común, <code>t.Cobrar(10)</code> sí funciona porque Go toma <code>&amp;t</code> solo. Al guardar en una interfaz no hay esa ayuda.</p>
+  </section>
+
+  <!-- ============ BLOQUE 2 · CASO EN VIVO ============ -->
+
+  <section class="diapositiva bloque" data-bloque="2">
+    <span class="numero">2</span>
+    <div class="bloque-texto">
+      <h2></h2>
+      <p class="minutos"></p>
+      <p>La IA diseña notificaciones con una interfaz y la leemos con la teoría.</p>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Le pedimos una interfaz a la IA</h2>
+    <div class="dos-columnas">
+      <pre class="prompt">En Go, diseña una interfaz para enviar notificaciones de un sistema de pedidos, con dos implementaciones (correo y notificación push) y una función que avise por todos los canales sin saber de qué tipo es cada uno.</pre>
+      <div>
+        <h3>Para interpretar su respuesta</h3>
+        <ul>
+          <li data-paso="1">¿Dónde dice que <code>Correo</code> implementa <code>Notificador</code>?</li>
+          <li data-paso="2">¿Por qué <code>Avisar</code> funciona con los dos tipos?</li>
+          <li data-paso="3">Si mañana agregamos <code>SMS</code>, ¿qué hay que cambiar en <code>Avisar</code>?</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Lo que respondió, leído con la teoría</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.55fr 1fr">
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.45)"><code><span class="clave">type Notificador interface {
+    Enviar(mensaje string) string
+}</span>
+
+type Correo struct{ direccion string }
+
+func (c Correo) Enviar(mensaje string) string {
+    return "Correo a " + c.direccion + ": " + mensaje
+}
+
+type Push struct{ dispositivo string }
+
+func (p Push) Enviar(mensaje string) string { … }
+
+<span class="clave">func Avisar(n Notificador, mensaje string) {</span>
+    fmt.Println(n.Enviar(mensaje))
+}</code></pre>
+      <div style="display: flex; flex-direction: column; gap: calc(var(--u) * 2.5)">
+        <ul class="ideas compactas">
+          <li data-paso="1"><span>En ninguna parte: tener <code>Enviar(string) string</code> basta. Go lo comprueba al compilar.</span></li>
+          <li data-paso="2"><span><code>Avisar</code> depende de un comportamiento, no de un tipo concreto.</span></li>
+          <li data-paso="3"><span>Nada: <code>SMS</code> solo necesita su método <code>Enviar</code>. El código que ya existe no cambia.</span></li>
+        </ul>
+        <p class="nota">Código completo: <code>ejemplos/notificadores/main.go</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Lo que exige y lo que no</h2>
+    <table class="tabla">
+      <thead><tr><th>Para implementar <code>Area() float64</code></th><th>¿La cumple?</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td><code>func (r Rombo) Area() float64 { … }</code></td><td class="resultado">sí</td></tr>
+        <tr data-paso="2"><td><code>func (r Rombo) Area() int { … }</code></td><td class="resultado">no: otra firma</td></tr>
+        <tr data-paso="3"><td><code>func (r Rombo) CalcularArea() float64 { … }</code></td><td class="resultado">no: otro nombre</td></tr>
+        <tr data-paso="4"><td><code>func Area(r Rombo) float64 { … }</code></td><td class="resultado">no: es una función, no un método</td></tr>
+        <tr data-paso="5"><td>Importar la interfaz o escribir un comentario</td><td class="resultado">no hace falta</td></tr>
+      </tbody>
+    </table>
+    <p class="nota" data-paso="6">El beneficio: tu código depende de lo que un tipo <strong>hace</strong>, no de lo que <strong>es</strong>. Eso lo desacopla y lo simplifica.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Qué guarda una variable de interfaz</h2>
+    <figure id="anim-interfaz">
+      <figcaption class="solo-lector">Una variable de interfaz guarda un par: el tipo dinámico y el valor. Al llamar un método, Go lo busca en el conjunto de métodos de ese tipo. Un tipo cuyo método tiene receptor puntero solo la cumple como puntero. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span></figcaption>
+    </figure>
+  </section>
+
+  <!-- ============ BLOQUE 3 · SALAS ============ -->
+
+  <section class="diapositiva bloque" data-bloque="3">
+    <span class="numero">3</span>
+    <div class="bloque-texto">
+      <h2></h2>
+      <p class="minutos"></p>
+      <p>La consigna queda en esta diapositiva y en el chat.</p>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Consigna</h2>
+    <ol class="plan">
+      <li><span class="min">0–5</span><span><strong>Tu comportamiento común.</strong> Cada uno busca en su sistema dos tipos que hagan «lo mismo» de forma distinta (dos formas de pago, dos tipos de contenido, dos envíos).</span></li>
+      <li><span class="min">5–20</span><span><strong>Tu interfaz.</strong> Parte de <code>ejemplos/ejercicio-interfaces</code>: la interfaz, dos tipos que la implementen y una función que reciba la interfaz. Recórrelos en un slice de la interfaz.</span></li>
+      <li><span class="min">20–30</span><span><strong>Retos, si terminaste.</strong> (1) Predice y comprueba los tres de <code>ejemplos/predice</code>. (2) Cambia un receptor a puntero y arregla el error. (3) Agrega un tercer tipo sin tocar la función.</span></li>
+    </ol>
+    <div class="consigna-pie">
+      <p class="nota">Antes de volver, anota una duda. ¿Quieres mostrar tu interfaz en la plenaria? Avísame por chat.</p>
+      <button class="temporizador" type="button" data-minutos="30" aria-label="Temporizador de la consigna"></button>
+    </div>
+  </section>
+
+  <!-- ============ BLOQUE 4 · PLENARIA ============ -->
+
+  <section class="diapositiva bloque" data-bloque="4">
+    <span class="numero">4</span>
+    <div class="bloque-texto">
+      <h2></h2>
+      <p class="minutos"></p>
+      <p>Primero, el arranque técnico de la Evaluación en Contacto con el Docente. Después, interfaces de voluntarios.</p>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Arranque técnico: tu primer servicio web</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.6fr 1fr">
+      <pre class="compacto"><code>type Producto struct {
+<span class="clave">    Nombre string  `json:"nombre"`</span>
+    Precio float64 `json:"precio"`
+}
+
+func (c *Catalogo) manejar(w http.ResponseWriter,
+    r *http.Request) {
+    switch r.Method {
+    case http.MethodGet:
+<span class="clave">        json.NewEncoder(w).Encode(lista)</span>
+    case http.MethodPost:
+        var p Producto
+<span class="clave">        err := json.NewDecoder(r.Body).Decode(&amp;p)</span>
+    }
+}
+
+http.HandleFunc("/productos", c.manejar)
+http.ListenAndServe(":8080", nil)</code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span>Un <em>handler</em> recibe la solicitud y escribe la respuesta. El método HTTP decide qué hacer.</span></li>
+        <li data-paso="2"><span><code>encoding/json</code> convierte structs en JSON y al revés. Solo viajan los campos en mayúscula; la etiqueta elige el nombre.</span></li>
+        <li data-paso="3"><span>Cada solicitud corre en su propia goroutine: el slice compartido se protege con un <code>sync.Mutex</code>. Lo vemos a fondo la semana 7.</span></li>
+      </ul>
+    </div>
+    <p class="nota">Código completo: <code>ejemplos/servicio</code> (<code>go run .</code>).</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Probar un servicio sin abrir el navegador</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.6fr 1fr">
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.25)"><code>func TestCrearYListar(t *testing.T) {
+    c := &amp;Catalogo{}
+    cuerpo := strings.NewReader(`{"nombre":"Lápiz"}`)
+    pedido := httptest.NewRequest("POST", "/productos", cuerpo)
+    resp := httptest.NewRecorder()
+    c.manejar(resp, pedido)
+    if resp.Code != http.StatusCreated {
+        t.Fatalf("llegó %d", resp.Code)
+    }
+}</code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span><code>httptest</code> simula la solicitud y graba la respuesta.</span></li>
+        <li data-paso="2"><span><code>go test</code> ejecuta las funciones <code>TestX</code> de los archivos <code>_test.go</code>.</span></li>
+        <li data-paso="3"><span>Esto es lo que la rúbrica llama «pruebas de servicios». Empieza a escribirlas desde el primer servicio.</span></li>
+      </ul>
+    </div>
+    <p class="nota">Para tu proyecto: lista tus 8 servicios y escribe hoy el primero con su prueba. <a href="../ver.html?f=entregas/ecd.md">Guía de la evaluación</a>.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Revisamos tu interfaz</h2>
+    <ul class="ideas">
+      <li><span>¿La interfaz describe un comportamiento (verbos), no datos?</span></li>
+      <li><span>¿Los dos tipos tienen el método con exactamente la misma firma?</span></li>
+      <li><span>¿La función recibe la interfaz y no un tipo concreto?</span></li>
+      <li><span>¿Dónde la vas a usar en tu Aprendizaje Autónomo 2?</span></li>
+    </ul>
+    <p class="nota">Solo participa quien se ofrece. Recuerda que esta parte se graba.</p>
+  </section>
+
+  <!-- ============ BLOQUE 5 · CIERRE ============ -->
+
+  <section class="diapositiva bloque" data-bloque="5">
+    <span class="numero">5</span>
+    <div class="bloque-texto">
+      <h2></h2>
+      <p class="minutos"></p>
+      <p>Interfaces vacías, aserciones e incrustación; repaso para el domingo y el tutor de la semana 7.</p>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Vacía, aserción e incrustación</h2>
+    <table class="tabla">
+      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td><code>func describir(v any) string</code></td><td>La interfaz vacía (<code>interface{}</code> o <code>any</code>) la cumple <strong>cualquier</strong> tipo: útil cuando no sabes qué recibirás. Una interfaz con métodos solo la cumplen los tipos que los tienen.</td></tr>
+        <tr data-paso="2"><td><code>e, ok := l.(Escritor)</code></td><td>Aserción de tipo: ¿el valor guardado en <code>l</code> también cumple <code>Escritor</code>? <code>ok</code> responde sin <em>panic</em>. Solo se aplica a valores de tipo interfaz.</td></tr>
+        <tr data-paso="3"><td><code>switch x := v.(type) { case int: … }</code></td><td>Elige según el tipo real del valor.</td></tr>
+        <tr data-paso="4"><td><code>type LectorEscritor interface { Lector; Escritor }</code></td><td>Incrustación: la nueva interfaz pide los métodos de ambas, y puede agregar los suyos.</td></tr>
+      </tbody>
+    </table>
+    <p class="nota">Código: <code>ejemplos/interfaces/main.go</code>. Un struct también puede incrustar una interfaz como campo.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>El Aprendizaje Autónomo 2 vence este domingo</h2>
+    <ul class="ideas">
+      <li><span>Structs con constructor y métodos; slices o maps bien elegidos.</span></li>
+      <li><span>Campos no exportados, getters y setters que validan; errores devueltos y manejados.</span></li>
+      <li><span>Al menos una interfaz con dos implementaciones, usada de forma polimórfica.</span></li>
+      <li><span>Decisiones en el <code>README.md</code>, comentarios y video con explicación y demostración.</span></li>
+    </ul>
+    <p class="nota">Guía: <a href="../ver.html?f=entregas/aa2.md">Aprendizaje Autónomo 2</a>. Vence el domingo 6 de diciembre.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Cómo usar el tutor</h2>
+    <ol>
+      <li>Abre el sitio del curso, <a href="https://carlosandresat.github.io/uide-poo-go-online/">carlosandresat.github.io/uide-poo-go-online</a>, y pulsa <strong>Copiar tutor</strong> en la semana 7. También puedes <a href="../ver.html?f=semana-07/tutor.md">abrirlo aquí</a>.</li>
+      <li>Pégalo completo en ChatGPT, Gemini o Claude (sirve la versión gratuita).</li>
+      <li>La semana 7 tiene dos temas: elige con cuál profundizar. Conversa 20–30 minutos.</li>
+      <li>Al final, envía tu ticket de entrada en el <a href="https://forms.cloud.microsoft/r/ZhHFhJsKQE">formulario de tickets</a> hasta las 12:00 del lunes 7 de diciembre.</li>
+    </ol>
+    <p class="nota">Si tienes poco tiempo, escribe RÁPIDO al empezar: irá directo a las preguntas de control.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Antes de irnos</h2>
+    <ul class="cierre-lista">
+      <li><span class="que">Este domingo, 6 dic</span><span>Aprendizaje Práctico de la semana 6 y Aprendizaje Autónomo 2.</span></li>
+      <li><span class="que">Domingo 13 dic</span><span>Evaluación en Contacto con el Docente. Escribe ya tu primer servicio.</span></li>
+      <li><span class="que">Si ves la grabación</span><span>Completa <code>ejemplos/ejercicio-interfaces</code> con una interfaz de tu sistema y dos tipos que la implementen, usados desde un slice de la interfaz. Luego ejecuta <code>ejemplos/servicio</code> y sus pruebas con <code>go test</code>.</span></li>
+      <li><span class="que">Próxima semana</span><span>Concurrencia y servicios web: la última sesión. Antes, usa el <a href="../ver.html?f=semana-07/tutor.md">tutor de la semana 7</a>.</span></li>
+    </ul>
+  </section>
+
+</main>
+<script src="../assets/secuencia.js"></script>
+<script src="../assets/presentacion.js"></script>
+<script src="anim-interfaz.js"></script>
+</body>
+</html>
