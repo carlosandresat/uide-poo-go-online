@@ -34,6 +34,13 @@ func (e Elemento) Nombre() string {
 	return "desconocido"
 }
 
+// String hace que Elemento implemente fmt.Stringer, una interfaz de la
+// biblioteca estándar con un solo método: String() string.
+// Semana 6: implementación implícita. No se importa ni se menciona
+// fmt.Stringer; basta con tener el método. Desde ahora fmt.Println(elemento.Fuego)
+// imprime «fuego» en lugar de 1, y %v y %s usan este método.
+func (e Elemento) String() string { return e.Nombre() }
+
 // Todos devuelve los elementos en orden.
 // Semana 3: un slice literal.
 func Todos() []Elemento {

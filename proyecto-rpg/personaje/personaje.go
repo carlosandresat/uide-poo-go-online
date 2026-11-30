@@ -20,45 +20,14 @@ var (
 	ErrArmaIncompatible = errors.New("arma incompatible con la clase")
 )
 
-// Clase del personaje.
-// Semana 1: constantes con iota.
-type Clase int
-
-const (
-	Guerrero Clase = iota
-	MagoBlanco
-	MagoNegro
-)
-
-// Nombre devuelve el nombre legible de la clase.
-func (c Clase) Nombre() string {
-	switch c {
-	case Guerrero:
-		return "Guerrero"
-	case MagoBlanco:
-		return "Mago blanco"
-	case MagoNegro:
-		return "Mago negro"
-	default:
-		return "Desconocida"
-	}
-}
-
-// Semana 3: map para saber qué tipo de arma usa cada clase.
-var armaDeClase = map[Clase]equipo.TipoArma{
-	Guerrero:   equipo.Espada,
-	MagoBlanco: equipo.Baculo,
-	MagoNegro:  equipo.Vara,
-}
-
 // Personaje es un miembro del grupo.
 //
 // Semana 4: incrustación. Al escribir solo el tipo atributos.Atributos, sus
 // métodos (Vida, RecibirDano, Curar...) se «promueven»: p.Vida() funciona
 // como si Vida fuera de Personaje. Es composición, no herencia.
 //
-// Semana 6 (pendiente): aquí la clase es un campo y el código decide con
-// switch. Con interfaces, cada clase podría ser su propio tipo.
+// Semana 6: el campo clase es de tipo interfaz (Clase). Guarda cualquier
+// valor que la implemente: Guerrero{}, MagoBlanco{} o MagoNegro{}.
 type Personaje struct {
 	atributos.Atributos
 	nombre   string
@@ -69,14 +38,25 @@ type Personaje struct {
 	hechizos []Hechizo
 }
 
-// nuevo es el constructor común (en minúscula: privado al paquete).
-// Semana 2: función con múltiples retornos (valor, error).
-func nuevo(nombre string, clase Clase, vida, mp, ataque, magia, defensa int, arma equipo.Arma) (*Personaje, error) {
-	attrs, err := atributos.New(vida, ataque, magia, defensa)
+// ErrSinClase indica que se intentó crear un personaje sin clase.
+var ErrSinClase = errors.New("falta la clase del personaje")
+
+// New crea un personaje de cualquier clase.
+// Semana 4: constructor. Semana 2: múltiples retornos (valor, error).
+// Semana 6: polimorfismo. New recibe la interfaz Clase y no necesita saber
+// cuál es: le pide sus estadísticas y sus hechizos, y cada clase responde
+// con los suyos. Antes había un constructor por clase.
+func New(nombre string, clase Clase, arma equipo.Arma) (*Personaje, error) {
+	// Una variable de tipo interfaz sin valor es nil.
+	if clase == nil {
+		return nil, fmt.Errorf("personaje %q: %w", nombre, ErrSinClase)
+	}
+	b := clase.Base()
+	attrs, err := atributos.New(b.Vida, b.Ataque, b.Magia, b.Defensa)
 	if err != nil {
 		return nil, fmt.Errorf("personaje %q: %w", nombre, err)
 	}
-	p := &Personaje{Atributos: attrs, clase: clase, mp: mp, mpMax: mp, hechizos: hechizosDeClase[clase]}
+	p := &Personaje{Atributos: attrs, clase: clase, mp: b.MP, mpMax: b.MP, hechizos: clase.Hechizos()}
 	// Semana 5: el constructor reutiliza los setters para no repetir validaciones.
 	if err := p.SetNombre(nombre); err != nil {
 		return nil, err
@@ -85,22 +65,6 @@ func nuevo(nombre string, clase Clase, vida, mp, ataque, magia, defensa int, arm
 		return nil, err
 	}
 	return p, nil
-}
-
-// Semana 4: constructores NewX, uno por clase. Cada clase tiene un perfil:
-// el guerrero pega fuerte y aguanta; los magos dependen del poder mágico.
-// Orden: vida, MP, ataque, magia, defensa.
-
-func NewGuerrero(nombre string, arma equipo.Arma) (*Personaje, error) {
-	return nuevo(nombre, Guerrero, 120, 0, 16, 2, 8, arma)
-}
-
-func NewMagoBlanco(nombre string, arma equipo.Arma) (*Personaje, error) {
-	return nuevo(nombre, MagoBlanco, 80, 40, 6, 14, 4, arma)
-}
-
-func NewMagoNegro(nombre string, arma equipo.Arma) (*Personaje, error) {
-	return nuevo(nombre, MagoNegro, 70, 45, 5, 18, 3, arma)
 }
 
 // --- Getters (semana 5) ---
@@ -152,8 +116,10 @@ func (p *Personaje) GastarMP(costo int) error {
 }
 
 // PuedeUsar dice si la clase del personaje admite el arma.
+// Semana 6: p.clase.TipoArma() es una llamada polimórfica: el resultado
+// depende del tipo real guardado en la interfaz.
 func (p *Personaje) PuedeUsar(a equipo.Arma) bool {
-	return a.Tipo() == armaDeClase[p.clase]
+	return a.Tipo() == p.clase.TipoArma()
 }
 
 // Equipar cambia el arma y devuelve la anterior para guardarla en el inventario.
@@ -166,6 +132,19 @@ func (p *Personaje) Equipar(a equipo.Arma) (equipo.Arma, error) {
 	anterior := p.arma
 	p.arma = a
 	return anterior, nil
+}
+
+// RecuperarMP suma MP sin pasar del máximo y devuelve lo que recuperó.
+// Semana 6: lo usa el Éter de la tienda (paquete objeto).
+func (p *Personaje) RecuperarMP(cantidad int) int {
+	if !p.EstaVivo() || cantidad <= 0 {
+		return 0
+	}
+	if p.mp+cantidad > p.mpMax {
+		cantidad = p.mpMax - p.mp
+	}
+	p.mp += cantidad
+	return cantidad
 }
 
 // RecuperarTodo devuelve vida y MP al máximo.

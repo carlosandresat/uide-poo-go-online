@@ -58,8 +58,9 @@ func Tipos() []Tipo {
 
 // Enemigo en combate.
 // Semana 4: incrusta Atributos igual que Personaje; por eso ambos tienen
-// Vida(), RecibirDano() y EstaVivo(). En la semana 6 eso permitirá una
-// interfaz común (por ejemplo, Combatiente).
+// Vida(), RecibirDano() y EstaVivo().
+// Semana 6: por eso los dos cumplen combate.Combatiente sin declararlo, y
+// Enemigo, que además tiene Multiplicador, cumple combate.ConAfinidad.
 type Enemigo struct {
 	atributos.Atributos
 	nombre   string

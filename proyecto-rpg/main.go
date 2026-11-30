@@ -1,4 +1,4 @@
-// RPG por turnos: proyecto de ejemplo del curso, con lo visto hasta la semana 5.
+// RPG por turnos: proyecto de ejemplo del curso, con lo visto hasta la semana 6.
 //
 // Ejecutar desde esta carpeta:   go run .
 // Misma partida cada vez:        go run . -semilla 42
@@ -18,6 +18,7 @@ import (
 	"rpg/elemento"
 	"rpg/equipo"
 	"rpg/grupo"
+	"rpg/objeto"
 	"rpg/personaje"
 	"rpg/tienda"
 )
@@ -51,7 +52,7 @@ func main() {
 	for {
 		fmt.Printf("\n--- MENÚ PRINCIPAL (monedas: %d) ---\n", g.Monedas())
 		fmt.Println("1. Iniciar combate")
-		fmt.Println("2. Tienda de armas")
+		fmt.Println("2. Tienda (armas y objetos)")
 		fmt.Println("3. Cambiar equipamiento")
 		fmt.Println("4. Ver grupo")
 		fmt.Println("0. Salir")
@@ -98,20 +99,33 @@ func crearGrupo() (*grupo.Grupo, error) {
 		return nil, err
 	}
 
-	guerrero, err := personaje.NewGuerrero("Aldric", espada)
+	// Semana 6: un solo constructor para las tres clases. El segundo argumento
+	// es de tipo interfaz (personaje.Clase) y recibe tres tipos distintos.
+	guerrero, err := personaje.New("Aldric", personaje.Guerrero{}, espada)
 	if err != nil {
 		return nil, err
 	}
-	blanco, err := personaje.NewMagoBlanco("Lumen", baculo)
+	blanco, err := personaje.New("Lumen", personaje.MagoBlanco{}, baculo)
 	if err != nil {
 		return nil, err
 	}
-	negro, err := personaje.NewMagoNegro("Morgana", vara)
+	negro, err := personaje.New("Morgana", personaje.MagoNegro{}, vara)
 	if err != nil {
 		return nil, err
 	}
 	// Semana 2: llamada a una función variádica con tres argumentos.
-	return grupo.New(monedasIniciales, guerrero, blanco, negro)
+	g, err := grupo.New(monedasIniciales, guerrero, blanco, negro)
+	if err != nil {
+		return nil, err
+	}
+	// El grupo empieza con dos pociones.
+	pocion, err := objeto.NewPocion("Poción", 40, 0, 15)
+	if err != nil {
+		return nil, err
+	}
+	g.AgregarObjeto(pocion)
+	g.AgregarObjeto(pocion)
+	return g, nil
 }
 
 // mostrarGrupo imprime el estado de cada personaje.
@@ -124,5 +138,5 @@ func mostrarGrupo(g *grupo.Grupo) {
 		fmt.Printf("   Ataque %2d · Magia %2d · Defensa %2d · Arma: %s\n",
 			p.Ataque(), p.Magia(), p.Defensa(), p.Arma().Nombre())
 	}
-	fmt.Printf("Monedas: %d · Armas guardadas: %d\n", g.Monedas(), len(g.Inventario()))
+	fmt.Printf("Monedas: %d · Armas guardadas: %d · Objetos: %d\n", g.Monedas(), len(g.Inventario()), len(g.Objetos()))
 }

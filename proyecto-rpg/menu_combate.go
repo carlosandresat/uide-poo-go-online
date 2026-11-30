@@ -83,8 +83,8 @@ func terminarCombate(c *combate.Combate, g *grupo.Grupo, victoria bool) error {
 func turnoPersonaje(c *combate.Combate, g *grupo.Grupo, p *personaje.Personaje) (huir bool, err error) {
 	for {
 		fmt.Printf("\nTurno de %s (%s). ¿Qué hace?\n", p.Nombre(), p.Clase().Nombre())
-		fmt.Println("1. Atacar   2. Magia   3. Defender   4. Examinar enemigo   5. Huir")
-		accion, err := leerOpcion("> ", 1, 5)
+		fmt.Println("1. Atacar   2. Magia   3. Objeto   4. Defender   5. Examinar enemigo   6. Huir")
+		accion, err := leerOpcion("> ", 1, 6)
 		if err != nil {
 			return false, err
 		}
@@ -110,13 +110,21 @@ func turnoPersonaje(c *combate.Combate, g *grupo.Grupo, p *personaje.Personaje) 
 				continue // volvió atrás
 			}
 		case 3:
-			texto = c.Defender(p)
+			texto, errAccion, err = turnoObjeto(c, g, p)
+			if err != nil {
+				return false, err
+			}
+			if texto == "" && errAccion == nil {
+				continue // volvió atrás
+			}
 		case 4:
+			texto = c.Defender(p)
+		case 5:
 			if err := examinar(c); err != nil {
 				return false, err
 			}
 			continue // examinar no gasta el turno
-		case 5:
+		case 6:
 			return true, nil
 		}
 
@@ -167,6 +175,30 @@ func turnoMagia(c *combate.Combate, g *grupo.Grupo, p *personaje.Personaje) (str
 		return "", nil, err
 	}
 	texto, errAccion := c.LanzarHechizo(p, n-1, obj)
+	return texto, errAccion, nil
+}
+
+// turnoObjeto elige una poción de la bolsa y a quién dársela.
+// Mismo contrato que turnoMagia.
+func turnoObjeto(c *combate.Combate, g *grupo.Grupo, p *personaje.Personaje) (string, error, error) {
+	bolsa := g.Objetos()
+	if len(bolsa) == 0 {
+		return "", errors.New("la bolsa está vacía; compra pociones en la tienda"), nil
+	}
+	fmt.Println("Bolsa:")
+	for i, o := range bolsa {
+		fmt.Printf("%d. %s\n", i+1, o.Descripcion())
+	}
+	fmt.Println("0. Volver")
+	n, err := leerOpcion("> ", 0, len(bolsa))
+	if err != nil || n == 0 {
+		return "", nil, err
+	}
+	obj, err := elegirAliado(g)
+	if err != nil || obj < 0 {
+		return "", nil, err
+	}
+	texto, errAccion := c.UsarObjeto(p, n-1, obj)
 	return texto, errAccion, nil
 }
 

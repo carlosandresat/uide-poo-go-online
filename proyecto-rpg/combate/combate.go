@@ -109,13 +109,30 @@ func (c *Combate) enemigoVivo(i int) (*enemigo.Enemigo, error) {
 	return e, nil
 }
 
-// golpear aplica daño de un elemento a un enemigo y arma el mensaje.
-func (c *Combate) golpear(e *enemigo.Enemigo, poder int, el elemento.Elemento) string {
-	mult := e.Multiplicador(el)
-	dano := e.RecibirDano(CalcularDano(poder, e.Defensa(), mult, c.variacion()))
-	texto := fmt.Sprintf("%s recibe %d de daño (%s).%s", e.Nombre(), dano, el.Nombre(), Efectividad(mult))
-	if !e.EstaVivo() {
-		texto += fmt.Sprintf(" ¡%s cae!", e.Nombre())
+// golpear aplica daño de un elemento a CUALQUIER Combatiente y arma el mensaje.
+//
+// Semana 6: polimorfismo. Hasta la semana 5 recibía un *enemigo.Enemigo y el
+// turno de los enemigos repetía la cuenta para los personajes. Ahora recibe la
+// interfaz: la usan los ataques del grupo y los de los enemigos.
+func (c *Combate) golpear(obj Combatiente, poder int, el elemento.Elemento) string {
+	// Semana 6: aserción de tipo con «coma ok». obj es un Combatiente; se
+	// pregunta si además cumple ConAfinidad (tiene Multiplicador). Un enemigo
+	// sí; un personaje no, y entonces recibe daño normal (×1). Sin «ok», una
+	// aserción que falla provoca un panic.
+	mult := 1.0
+	if a, ok := obj.(ConAfinidad); ok {
+		mult = a.Multiplicador(el)
+	}
+	guardia := ""
+	if obj.Defendiendo() {
+		guardia = " Se defendió."
+	}
+	dano := obj.RecibirDano(CalcularDano(poder, obj.Defensa(), mult, c.variacion()))
+	// Semana 6: el va con %s y se imprime «fuego», no 1, porque Elemento
+	// implementa fmt.Stringer (su método String).
+	texto := fmt.Sprintf("%s recibe %d de daño (%s).%s%s", obj.Nombre(), dano, el, Efectividad(mult), guardia)
+	if !obj.EstaVivo() {
+		texto += fmt.Sprintf(" ¡%s cae!", obj.Nombre())
 	}
 	return texto
 }
@@ -176,6 +193,30 @@ func (c *Combate) LanzarHechizo(p *personaje.Personaje, hechizo, objetivo int) (
 	}
 }
 
+// UsarObjeto: un personaje usa una poción de la bolsa sobre un aliado.
+// Si la poción no tendría efecto, devuelve el error y no se gasta.
+func (c *Combate) UsarObjeto(p *personaje.Personaje, indice, objetivo int) (string, error) {
+	if !p.EstaVivo() {
+		return "", fmt.Errorf("%s: %w", p.Nombre(), ErrNoPuedeActuar)
+	}
+	bolsa := c.grupo.Objetos()
+	if indice < 0 || indice >= len(bolsa) {
+		return "", fmt.Errorf("objeto %d: %w", indice+1, ErrObjetivoInvalido)
+	}
+	aliado, err := c.grupo.Miembro(objetivo)
+	if err != nil {
+		return "", err
+	}
+	texto, err := bolsa[indice].Usar(aliado)
+	if err != nil {
+		return "", err
+	}
+	if _, err := c.grupo.SacarObjeto(indice); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%s usa %s. %s", p.Nombre(), bolsa[indice].Nombre(), texto), nil
+}
+
 // Defender reduce a la mitad el daño hasta la próxima ronda.
 func (c *Combate) Defender(p *personaje.Personaje) string {
 	p.Defender()
@@ -187,6 +228,9 @@ func (c *Combate) TurnoEnemigos() []string {
 	var registro []string
 	// Semana 2: closure + función variádica. anotar «recuerda» la variable
 	// registro del método y le agrega líneas cada vez que se llama.
+	// Semana 6: args ...any. any es la interfaz vacía (interface{}): no pide
+	// métodos, así que la cumple cualquier tipo. Por eso Sprintf acepta
+	// textos, números o elementos mezclados.
 	anotar := func(formato string, args ...any) {
 		registro = append(registro, fmt.Sprintf(formato, args...))
 	}
@@ -200,15 +244,9 @@ func (c *Combate) TurnoEnemigos() []string {
 			break
 		}
 		p := vivos[c.rng.IntN(len(vivos))]
-		guardia := ""
-		if p.Defendiendo() {
-			guardia = " (se defendió)"
-		}
-		dano := p.RecibirDano(CalcularDano(e.Ataque(), p.Defensa(), 1, c.variacion()))
-		anotar("%s ataca a %s: %d de daño%s.", e.Nombre(), p.Nombre(), dano, guardia)
-		if !p.EstaVivo() {
-			anotar("¡%s cae!", p.Nombre())
-		}
+		// Semana 6: el mismo golpear que usa el grupo. p es un *Personaje y
+		// entra como Combatiente; al no tener Multiplicador, recibe daño ×1.
+		anotar("%s ataca a %s. %s", e.Nombre(), p.Nombre(), c.golpear(p, e.Ataque(), elemento.Fisico))
 	}
 	return registro
 }

@@ -1,6 +1,6 @@
 # RPG por turnos en Go
 
-Proyecto de ejemplo del curso. Es un juego de rol clásico por turnos en la consola. Usa **solo lo visto hasta la semana 5**: sintaxis, funciones y paquetes, arrays, slices y maps, structs y métodos, encapsulación y errores. Cada parte del código lleva un comentario `// Semana N` con el concepto que ilustra.
+Proyecto de ejemplo del curso. Es un juego de rol clásico por turnos en la consola. Usa **solo lo visto hasta la semana 6**: sintaxis, funciones y paquetes, arrays, slices y maps, structs y métodos, encapsulación y errores, e interfaces. Cada parte del código lleva un comentario `// Semana N` con el concepto que ilustra.
 
 Es un ejemplo para leer y modificar. Tu proyecto del curso sigue siendo tu propio sistema de gestión.
 
@@ -20,11 +20,12 @@ go run . -semilla 42
 
 ## Cómo se juega
 
-- **El grupo:** Aldric (guerrero), Lumen (mago blanco) y Morgana (mago negro). Empiezan con 100 monedas.
-- **El menú principal:** iniciar combate, tienda de armas, cambiar equipamiento y ver grupo.
+- **El grupo:** Aldric (guerrero), Lumen (mago blanco) y Morgana (mago negro). Empiezan con 100 monedas y dos pociones.
+- **El menú principal:** iniciar combate, tienda (armas y objetos), cambiar equipamiento y ver grupo.
 - **En combate**, cada personaje elige una acción por ronda:
   - **Atacar:** ataque normal con el **poder de ataque** del personaje más el de su arma. Su elemento es el del arma: físico, o fuego con la espada de fuego.
   - **Magia:** usa el **poder mágico**. El mago negro lanza Fuego, Hielo y Rayo. El mago blanco lanza Cura y Destello (luz). Cada hechizo gasta MP.
+  - **Objeto:** usa una poción de la bolsa sobre un aliado. Si no tendría efecto (aliado caído o al máximo), no se gasta.
   - **Defender:** recibe la mitad del daño hasta la ronda siguiente.
   - **Examinar enemigo:** muestra sus debilidades y resistencias. No gasta el turno.
   - **Huir:** sale del combate sin recompensa.
@@ -38,9 +39,12 @@ go run . -semilla 42
 | Espectro | luz | físico ×0 (inmune) |
 | Lobo helado | fuego ×2, físico ×1,5 | hielo ×0 (inmune) |
 
-- **Daño:** `(poder × variación − defensa / 2) × multiplicador`, con una variación al azar entre 0,9 y 1,1 y un mínimo de 1 (0 si el enemigo es inmune).
-- **Al ganar** recibes las monedas de los enemigos; **al perder**, pierdes la mitad. En los dos casos el grupo se recupera por completo: todavía no hay posada ni pociones.
-- **La tienda** vende espadas (guerrero), báculos (mago blanco) y varas (mago negro), y compra tus armas guardadas a la mitad de su precio. Lo que compras queda en el inventario hasta que lo equipas.
+- **Daño:** `(poder × variación − defensa / 2) × multiplicador`, con una variación al azar entre 0,9 y 1,1 y un mínimo de 1 (0 si el enemigo es inmune). La misma fórmula se aplica cuando los enemigos atacan al grupo; los personajes no tienen debilidades (multiplicador 1).
+- **Al ganar** recibes las monedas de los enemigos; **al perder**, pierdes la mitad. En los dos casos el grupo se recupera por completo: todavía no hay posada.
+- **La tienda** vende:
+  - Armas: espadas (guerrero), báculos (mago blanco) y varas (mago negro). Lo que compras queda en el inventario hasta que lo equipas.
+  - Objetos: Poción (+40 vida), Poción grande (+90 vida) y Éter (+20 MP). Van a la bolsa.
+  - También compra tus armas guardadas a la mitad de su precio.
 
 ## Estructura
 
@@ -54,30 +58,383 @@ proyecto-rpg/
 ├── elemento/         Fisico, Fuego, Hielo, Rayo, Luz
 ├── atributos/        vida, ataque, magia, defensa (lo incrustan personajes y enemigos)
 ├── equipo/           armas
-├── personaje/        guerrero, mago blanco, mago negro y sus hechizos
+├── objeto/           pociones (semana 6)
+├── personaje/        el personaje, la interfaz Clase y las tres clases
 ├── enemigo/          tipos de enemigo y sus afinidades
-├── grupo/            el party, las monedas y el inventario
-├── tienda/           catálogo, compra y venta
-└── combate/          reglas del combate y fórmula de daño
+├── grupo/            el party, las monedas, el inventario y la bolsa
+├── tienda/           la interfaz Articulo, el catálogo, compra y venta
+└── combate/          reglas del combate, interfaces Combatiente y ConAfinidad, fórmula de daño
 ```
 
 Los paquetes `combate`, `tienda` y `grupo` no leen el teclado ni imprimen: devuelven valores y errores, y el paquete `main` decide qué mostrar. Esa separación es la que permitirá, en la semana 7, convertir el juego en un servicio web sin reescribir las reglas.
+
+## Diagrama de clases
+
+Go no tiene clases: cada «clase» del diagrama es un **struct con sus métodos**, con su nombre completo (`paquete.Tipo`). Los recuadros `<<interface>>` son las interfaces de la semana 6 y los `<<enumeration>>`, los tipos con constantes `iota`. Los signos siguen la convención UML aplicada a Go: `-` es un campo o método no exportado (minúscula) y `+` uno exportado (mayúscula). Para no saturar el diagrama, los *getters* simples aparecen agrupados.
+
+### Vista general
+
+Solo los tipos y cómo se relacionan.
+
+```mermaid
+classDiagram
+    direction LR
+    class Combatiente["combate.Combatiente"] {
+        <<interface>>
+    }
+    class ConAfinidad["combate.ConAfinidad"] {
+        <<interface>>
+    }
+    class Clase["personaje.Clase"] {
+        <<interface>>
+    }
+    class Articulo["tienda.Articulo"] {
+        <<interface>>
+    }
+    class Stringer["fmt.Stringer"] {
+        <<interface>>
+    }
+    class Guerrero["personaje.Guerrero"]
+    class MagoBlanco["personaje.MagoBlanco"]
+    class MagoNegro["personaje.MagoNegro"]
+    class Base["personaje.Base"]
+    class Atributos["atributos.Atributos"]
+    class Personaje["personaje.Personaje"]
+    class Hechizo["personaje.Hechizo"]
+    class Enemigo["enemigo.Enemigo"]
+    class Arma["equipo.Arma"]
+    class Pocion["objeto.Pocion"]
+    class Grupo["grupo.Grupo"]
+    class Tienda["tienda.Tienda"]
+    class Combate["combate.Combate"]
+    class TipoArma["equipo.TipoArma"] {
+        <<enumeration>>
+    }
+    class Elemento["elemento.Elemento"] {
+        <<enumeration>>
+    }
+    class TipoEnemigo["enemigo.Tipo"] {
+        <<enumeration>>
+    }
+    class TipoHechizo["personaje.TipoHechizo"] {
+        <<enumeration>>
+    }
+
+    Combatiente <|-- ConAfinidad : incrusta
+    Personaje ..|> Combatiente
+    Enemigo ..|> ConAfinidad
+    Guerrero ..|> Clase
+    MagoBlanco ..|> Clase
+    MagoNegro ..|> Clase
+    Arma ..|> Articulo
+    Pocion ..|> Articulo
+    Elemento ..|> Stringer
+
+    Personaje *-- Atributos : incrusta
+    Enemigo *-- Atributos : incrusta
+    Personaje o-- "1" Clase : clase
+    Personaje *-- "1" Arma : arma equipada
+    Personaje *-- "0..*" Hechizo : hechizos
+    Clase ..> Base
+    Grupo o-- "3" Personaje : miembros
+    Grupo *-- "0..*" Arma : inventario
+    Grupo *-- "0..*" Pocion : bolsa
+    Tienda *-- "0..*" Articulo : catálogo
+    Tienda ..> Grupo : cobra y paga
+    Pocion ..> Personaje : Usar
+    Combate --> "1" Grupo : grupo
+    Combate *-- "1..3" Enemigo : enemigos
+    Combate ..> Combatiente : golpear
+
+    Arma ..> TipoArma
+    Arma ..> Elemento
+    Hechizo ..> Elemento
+    Hechizo ..> TipoHechizo
+    Enemigo ..> TipoEnemigo
+```
+
+### Detalle: campos y métodos
+
+```mermaid
+classDiagram
+    direction LR
+
+    class Combatiente["combate.Combatiente"] {
+        <<interface>>
+        +Nombre() string
+        +Vida() VidaMax() Ataque() Defensa() int
+        +EstaVivo() Defendiendo() bool
+        +RecibirDano(dano int) int
+    }
+
+    class ConAfinidad["combate.ConAfinidad"] {
+        <<interface>>
+        +Multiplicador(el Elemento) float64
+    }
+
+    class Clase["personaje.Clase"] {
+        <<interface>>
+        +Nombre() string
+        +Base() Base
+        +TipoArma() TipoArma
+        +Hechizos() []Hechizo
+    }
+
+    class Articulo["tienda.Articulo"] {
+        <<interface>>
+        +Nombre() string
+        +Precio() int
+        +Descripcion() string
+    }
+
+    class Stringer["fmt.Stringer"] {
+        <<interface>>
+        +String() string
+    }
+
+    class Guerrero["personaje.Guerrero"]
+    class MagoBlanco["personaje.MagoBlanco"]
+    class MagoNegro["personaje.MagoNegro"]
+
+    class Base["personaje.Base"] {
+        +Vida int
+        +MP int
+        +Ataque int
+        +Magia int
+        +Defensa int
+    }
+
+    class Atributos["atributos.Atributos"] {
+        -vida int
+        -vidaMax int
+        -ataque int
+        -magia int
+        -defensa int
+        -defendiendo bool
+        +New(vidaMax, ataque, magia, defensa) Atributos, error
+        +Vida() VidaMax() Ataque() Magia() Defensa() int
+        +EstaVivo() Defendiendo() bool
+        +RecibirDano(dano int) int
+        +Curar(cantidad int) int
+        +Defender()
+        +DejarDeDefender()
+        +Restaurar()
+    }
+
+    class Personaje["personaje.Personaje"] {
+        -nombre string
+        -clase Clase
+        -mp int
+        -mpMax int
+        -arma Arma
+        -hechizos []Hechizo
+        +New(nombre string, clase Clase, arma Arma) *Personaje, error
+        +Nombre() Clase() MP() MPMax() Arma()
+        +Ataque() int
+        +Magia() int
+        +ElementoAtaque() Elemento
+        +Hechizos() []Hechizo
+        +SetNombre(nombre string) error
+        +GastarMP(costo int) error
+        +RecuperarMP(cantidad int) int
+        +PuedeUsar(a Arma) bool
+        +Equipar(a Arma) Arma, error
+        +RecuperarTodo()
+    }
+
+    class Hechizo["personaje.Hechizo"] {
+        +Nombre string
+        +Elemento Elemento
+        +Tipo TipoHechizo
+        +Costo int
+        +Potencia int
+    }
+
+    class Enemigo["enemigo.Enemigo"] {
+        -nombre string
+        -tipo enemigo.Tipo
+        -oro int
+        -afinidad map[Elemento]float64
+        +New(t enemigo.Tipo) *Enemigo, error
+        +Nombre() Tipo() Oro()
+        +SetSufijo(sufijo string)
+        +Multiplicador(el Elemento) float64
+        +Debilidades() []Elemento
+        +Resistencias() []Elemento
+    }
+
+    class Arma["equipo.Arma"] {
+        -nombre string
+        -tipo TipoArma
+        -ataque int
+        -magia int
+        -elemento Elemento
+        -precio int
+        +NewArma(nombre, tipo, ataque, magia, elem, precio) Arma, error
+        +Nombre() Tipo() Ataque() Magia() Elemento() Precio()
+        +Vacia() bool
+        +Descripcion() string
+    }
+
+    class Pocion["objeto.Pocion"] {
+        -nombre string
+        -vida int
+        -mp int
+        -precio int
+        +NewPocion(nombre, vida, mp, precio) Pocion, error
+        +Nombre() string
+        +Precio() int
+        +Descripcion() string
+        +Usar(objetivo *Personaje) string, error
+    }
+
+    class Grupo["grupo.Grupo"] {
+        -miembros [3]*Personaje
+        -monedas int
+        -inventario []Arma
+        -bolsa []Pocion
+        +New(monedas int, miembros ...*Personaje) *Grupo, error
+        +Miembros() [3]*Personaje
+        +Miembro(i int) *Personaje, error
+        +Vivos() []*Personaje
+        +TodosCaidos() bool
+        +RecuperarTodos()
+        +Monedas() int
+        +GanarMonedas(n int) error
+        +GastarMonedas(n int) error
+        +Inventario() []Arma
+        +AgregarArma(a Arma)
+        +SacarArma(i int) Arma, error
+        +Objetos() []Pocion
+        +AgregarObjeto(p Pocion)
+        +SacarObjeto(i int) Pocion, error
+    }
+
+    class Tienda["tienda.Tienda"] {
+        -catalogo []Articulo
+        +New() *Tienda, error
+        +Catalogo() []Articulo
+        +Comprar(g *Grupo, i int) Articulo, error
+        +Vender(g *Grupo, i int) Arma, int, error
+    }
+
+    class Combate["combate.Combate"] {
+        -grupo *Grupo
+        -enemigos []*Enemigo
+        -rng *rand.Rand
+        -ronda int
+        +New(g *Grupo, rng *rand.Rand) *Combate, error
+        +Enemigos() []*Enemigo
+        +Ronda() int
+        +IniciarRonda()
+        +Terminado() terminado, victoria bool
+        +Recompensa() int
+        +Atacar(p *Personaje, objetivo int) string, error
+        +LanzarHechizo(p *Personaje, hechizo, objetivo int) string, error
+        +UsarObjeto(p *Personaje, indice, objetivo int) string, error
+        +Defender(p *Personaje) string
+        +TurnoEnemigos() []string
+        -golpear(obj Combatiente, poder int, el Elemento) string
+    }
+
+    class TipoArma["equipo.TipoArma"] {
+        <<enumeration>>
+        Espada
+        Baculo
+        Vara
+    }
+
+    class Elemento["elemento.Elemento"] {
+        <<enumeration>>
+        Fisico
+        Fuego
+        Hielo
+        Rayo
+        Luz
+        +String() string
+    }
+
+    class TipoEnemigo["enemigo.Tipo"] {
+        <<enumeration>>
+        Slime
+        Esqueleto
+        Golem
+        Espectro
+        LoboHelado
+    }
+
+    class TipoHechizo["personaje.TipoHechizo"] {
+        <<enumeration>>
+        Ataque
+        Curacion
+    }
+
+    Combatiente <|-- ConAfinidad : incrusta
+    Personaje ..|> Combatiente
+    Enemigo ..|> ConAfinidad
+    Guerrero ..|> Clase
+    MagoBlanco ..|> Clase
+    MagoNegro ..|> Clase
+    Arma ..|> Articulo
+    Pocion ..|> Articulo
+    Elemento ..|> Stringer
+
+    Personaje *-- Atributos : incrusta
+    Enemigo *-- Atributos : incrusta
+    Personaje o-- "1" Clase : clase
+    Personaje *-- "1" Arma : arma equipada
+    Personaje *-- "0..*" Hechizo : hechizos
+    Clase ..> Base
+    Grupo o-- "3" Personaje : miembros
+    Grupo *-- "0..*" Arma : inventario
+    Grupo *-- "0..*" Pocion : bolsa
+    Tienda *-- "0..*" Articulo : catálogo
+    Tienda ..> Grupo : cobra y paga
+    Pocion ..> Personaje : Usar
+    Combate --> "1" Grupo : grupo
+    Combate *-- "1..3" Enemigo : enemigos
+    Combate ..> Combatiente : golpear
+
+    Arma ..> TipoArma
+    Arma ..> Elemento
+    Hechizo ..> Elemento
+    Hechizo ..> TipoHechizo
+    Enemigo ..> TipoEnemigo
+```
+
+Cómo leer las flechas:
+
+| Flecha | Significa | Ejemplo en Go |
+|---|---|---|
+| `..\|>` punteada con triángulo, **realización** | El tipo implementa la interfaz (en Go, sin declararlo) | `Pocion` y `Arma` implementan `Articulo` |
+| `<\|--` triángulo, entre interfaces | Una interfaz incrusta a otra | `ConAfinidad` incluye todo `Combatiente` |
+| `*--` rombo lleno, **composición** | El objeto contiene al otro y lo crea él | `Personaje` incrusta `Atributos`; `Combate` crea sus enemigos |
+| `o--` rombo vacío, **agregación** | Lo agrupa, pero el otro existe por su cuenta | `Grupo` guarda punteros a personajes creados en `main.go` |
+| `-->` flecha llena, **asociación** | Lo conoce y lo usa durante su vida | `Combate` tiene un puntero al `Grupo` |
+| `..>` flecha punteada, **dependencia** | Solo lo usa como tipo o parámetro | `Tienda.Comprar` recibe un `*Grupo` |
+
+Detalles propios de Go:
+
+- **«Incrusta» no es herencia.** `Personaje` no *es un* `Atributos`: *tiene* uno, y sus métodos se promueven. Por eso se dibuja como composición y no con la flecha de herencia de Java.
+- **La realización es implícita.** En Java, `class Pocion implements Articulo` está escrito en el código. En Go no está escrito en ninguna parte: las flechas `..|>` las deduce el compilador porque los métodos coinciden.
+- **Las interfaces se declaran donde se usan.** `Articulo` vive en `tienda`, y `Combatiente`, en `combate`. Ni `equipo` ni `personaje` las importan.
+- **Los constructores no son métodos.** `personaje.New` o `grupo.New` son funciones del paquete; aparecen dentro de la clase porque crean ese tipo.
 
 ## Dónde está cada semana
 
 | Semana | Concepto | Dónde verlo |
 |---|---|---|
-| 1 | Constantes con `iota` | `elemento.go`, `arma.go`, `personaje.go`, `enemigo.go` |
+| 1 | Constantes con `iota` | `elemento.go`, `arma.go`, `hechizo.go`, `enemigo.go` |
 | 1 | `for` infinito + `switch` (menú) | `main.go`, `leerOpcion` en `entrada.go` |
 | 1 | `switch` sin expresión | `Efectividad` en `combate/dano.go` |
 | 1 | Conversión explícita de tipos | `CalcularDano` (`float64` ↔ `int`) |
-| 2 | Paquetes, exportar con mayúscula | cada carpeta; `nuevo` (privado) frente a `NewGuerrero` (exportado) |
+| 2 | Paquetes, exportar con mayúscula | cada carpeta; `plantilla` (privado) frente a `Enemigo` (exportado) en `enemigo.go` |
 | 2 | Múltiples retornos `(valor, error)` | casi todos los constructores; `Terminado()` con retornos con nombre |
 | 2 | Función variádica | `grupo.New(monedas, miembros...)` |
 | 2 | *Closure* | `anotar` en `TurnoEnemigos` |
 | 2 | Función pura | `CalcularDano` |
 | 3 | Array frente a slice | `Grupo.miembros` (array de 3) frente a `inventario` y `enemigos` (slices) |
-| 3 | Map, «coma ok», valor cero | `nombres`, `catalogo`, `hechizosDeClase`, `Multiplicador` |
+| 3 | Map, «coma ok», valor cero | `nombres`, `catalogo`, `repetidos` en `combate.New`, `Multiplicador` |
 | 3 | `append`, `make`, quitar de un slice | `Vivos`, `SacarArma`, `nombresElementos` |
 | 3 | Devolver copias del slice | `Hechizos()`, `Inventario()`, `Catalogo()` |
 | 3 | Orden de un map | `Debilidades()` recorre `elemento.Todos()`, no el map |
@@ -90,16 +447,36 @@ Los paquetes `combate`, `tienda` y `grupo` no leen el teclado ni imprimen: devue
 | 5 | Cuándo sí exportar campos | `Hechizo` (dato simple sin reglas) |
 | 5 | `errors.New`, `fmt.Errorf` con `%w` | variables `Err...` de cada paquete |
 | 5 | Propagar y reconocer con `errors.Is` | `tienda.Comprar` → `menu_tienda.go`; MP en `menu_combate.go`; `io.EOF` en `main.go` |
+| 6 | Declarar una interfaz | `Clase` (`personaje/clase.go`), `Articulo` (`tienda.go`), `Combatiente` (`combate/interfaces.go`) |
+| 6 | Implementación implícita | `Guerrero`, `MagoBlanco` y `MagoNegro` cumplen `Clase`; `Arma` y `Pocion` cumplen `Articulo` sin mencionarla |
+| 6 | Polimorfismo | `personaje.New` recibe cualquier `Clase`; `golpear` daña a cualquier `Combatiente`; el catálogo `[]Articulo` mezcla armas y pociones |
+| 6 | Interfaz de la biblioteca estándar | `Elemento.String()` cumple `fmt.Stringer`: `%s` imprime «fuego» |
+| 6 | Receptor puntero y conjunto de métodos | `combate/interfaces.go`: `*Personaje` cumple `Combatiente`, `Personaje` no; las clases (receptor de valor) sirven como valor y como puntero |
+| 6 | Comprobación al compilar `var _ I = (*T)(nil)` | final de `combate/interfaces.go` |
+| 6 | Incrustación de interfaces | `ConAfinidad` incluye `Combatiente` y agrega `Multiplicador` |
+| 6 | Aserción de tipo con «coma ok» | `obj.(ConAfinidad)` en `golpear`; `a.(equipo.Arma)` en `menu_tienda.go` |
+| 6 | Switch de tipos | `switch v := art.(type)` en `tienda.Comprar` |
+| 6 | Interfaz vacía `any` | `args ...any` en `anotar` (`TurnoEnemigos`) |
+| 6 | Interfaz `nil` | `personaje.New` rechaza `clase == nil` |
 
-## Para seguir (semanas 6 y 7)
+### Qué cambió de la semana 5 a la 6
 
-- **Semana 6, interfaces:** `Personaje` y `Enemigo` ya tienen los mismos métodos (`Nombre`, `Vida`, `RecibirDano`, `EstaVivo`). Una interfaz `Combatiente` permitiría escribir una sola función de ataque para los dos. También se podría reemplazar el `switch` sobre la clase por un tipo por clase.
+| Antes (semana 5) | Ahora (semana 6) |
+|---|---|
+| `Clase` era un `int` con `iota`; un `switch` daba el nombre y dos maps daban el arma y los hechizos | `Clase` es una interfaz; cada clase es su propio tipo y responde por sí misma |
+| Tres constructores: `NewGuerrero`, `NewMagoBlanco`, `NewMagoNegro` | Uno solo: `personaje.New(nombre, clase, arma)` |
+| `golpear` solo recibía enemigos; el turno enemigo repetía la cuenta | `golpear` recibe un `Combatiente` y lo usan los dos bandos |
+| La tienda solo vendía `equipo.Arma` | Vende cualquier `Articulo`: armas y pociones |
+
+## Para seguir (semana 7)
+
 - **Semana 7, concurrencia, web y *testing*:** `CalcularDano` es una función pura, así que se prueba fácil con `go test`. Los paquetes de reglas no dependen de la consola, así que se pueden exponer como servicios web con JSON (por ejemplo, `GET /grupo` o `POST /tienda/comprar`).
 
 ## Ideas para practicar
 
 1. Agrega un enemigo nuevo al catálogo con sus debilidades. ¿Cuántos archivos tuviste que tocar?
 2. Agrega un hechizo **Hielo+** al mago negro: más potencia y más costo.
-3. Agrega pociones a la tienda. ¿Dónde las guardarías: un slice, un map de nombre a cantidad o un struct nuevo?
-4. Haz que `SetNombre` rechace nombres repetidos dentro del grupo. ¿En qué paquete va esa regla?
-5. Cambia la recuperación después del combate: en vez de recuperarse gratis, que el grupo pague una posada de 20 monedas. ¿Qué error devuelves si no alcanza?
+3. Agrega una cuarta clase, **Paladín** (espada y Cura). ¿Qué archivos tuviste que tocar? Compáralo con lo que habría costado en la versión de la semana 5.
+4. Agrega un artículo nuevo a la tienda (por ejemplo, un **Amuleto** con más defensa) que cumpla `Articulo`. ¿Qué pasa en `Comprar` si no lo agregas al switch de tipos?
+5. Haz que `SetNombre` rechace nombres repetidos dentro del grupo. ¿En qué paquete va esa regla?
+6. Cambia la recuperación después del combate: en vez de recuperarse gratis, que el grupo pague una posada de 20 monedas. ¿Qué error devuelves si no alcanza?

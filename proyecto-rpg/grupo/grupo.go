@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"rpg/equipo"
+	"rpg/objeto"
 	"rpg/personaje"
 )
 
@@ -28,6 +29,7 @@ type Grupo struct {
 	miembros   [Tamano]*personaje.Personaje
 	monedas    int
 	inventario []equipo.Arma
+	bolsa      []objeto.Pocion // semana 6: objetos que se consumen
 }
 
 // New crea el grupo.
@@ -128,4 +130,25 @@ func (g *Grupo) SacarArma(i int) (equipo.Arma, error) {
 	a := g.inventario[i]
 	g.inventario = append(g.inventario[:i], g.inventario[i+1:]...)
 	return a, nil
+}
+
+// --- Bolsa de objetos (semana 6) ---
+
+// Objetos devuelve una copia de la bolsa.
+func (g *Grupo) Objetos() []objeto.Pocion {
+	return append([]objeto.Pocion(nil), g.bolsa...)
+}
+
+func (g *Grupo) AgregarObjeto(p objeto.Pocion) {
+	g.bolsa = append(g.bolsa, p)
+}
+
+// SacarObjeto quita el objeto en la posición i y lo devuelve.
+func (g *Grupo) SacarObjeto(i int) (objeto.Pocion, error) {
+	if i < 0 || i >= len(g.bolsa) {
+		return objeto.Pocion{}, fmt.Errorf("objeto %d: %w", i+1, ErrIndiceInvalido)
+	}
+	p := g.bolsa[i]
+	g.bolsa = append(g.bolsa[:i], g.bolsa[i+1:]...)
+	return p, nil
 }

@@ -4,13 +4,14 @@ import (
 	"errors"
 	"fmt"
 
+	"rpg/equipo"
 	"rpg/grupo"
 	"rpg/tienda"
 )
 
 func menuTienda(g *grupo.Grupo, t *tienda.Tienda) error {
 	for {
-		titulo(fmt.Sprintf("TIENDA DE ARMAS (monedas: %d)", g.Monedas()))
+		titulo(fmt.Sprintf("TIENDA (monedas: %d)", g.Monedas()))
 		fmt.Println("1. Comprar   2. Vender   0. Salir")
 		op, err := leerOpcion("> ", 0, 2)
 		if err != nil {
@@ -34,7 +35,9 @@ func menuTienda(g *grupo.Grupo, t *tienda.Tienda) error {
 func comprar(g *grupo.Grupo, t *tienda.Tienda) error {
 	catalogo := t.Catalogo()
 	for i, a := range catalogo {
-		fmt.Printf("%d. %s  %4d monedas\n", i+1, a.Descripcion(), a.Precio())
+		// Semana 6: polimorfismo. a es un Articulo; Descripcion() ejecuta el
+		// método del arma o el de la poción, según lo que haya guardado.
+		fmt.Printf("%2d. %-50s %4d monedas\n", i+1, a.Descripcion(), a.Precio())
 	}
 	fmt.Println("0. Volver")
 	n, err := leerOpcion("> ", 0, len(catalogo))
@@ -53,7 +56,13 @@ func comprar(g *grupo.Grupo, t *tienda.Tienda) error {
 		fmt.Println("  No se pudo comprar:", err)
 		return nil
 	}
-	fmt.Printf("  Compraste %s. Equípala en «Cambiar equipamiento».\n", a.Nombre())
+	// Semana 6: aserción de tipo con «coma ok» para dar un mensaje distinto
+	// según lo comprado. a es un tienda.Articulo; se pregunta si es un arma.
+	if _, esArma := a.(equipo.Arma); esArma {
+		fmt.Printf("  Compraste %s. Equípala en «Cambiar equipamiento».\n", a.Nombre())
+	} else {
+		fmt.Printf("  Compraste %s. Está en la bolsa para usarla en combate.\n", a.Nombre())
+	}
 	return nil
 }
 
