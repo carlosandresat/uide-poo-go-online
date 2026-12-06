@@ -1,6 +1,6 @@
 # RPG por turnos en Go
 
-Proyecto de ejemplo del curso. Es un juego de rol clásico por turnos en la consola. Usa **solo lo visto hasta la semana 6**: sintaxis, funciones y paquetes, arrays, slices y maps, structs y métodos, encapsulación y errores, e interfaces. Cada parte del código lleva un comentario `// Semana N` con el concepto que ilustra.
+Proyecto de ejemplo del curso. Es un juego de rol clásico por turnos en la consola que, en la semana 7, también funciona como **servicio web con JSON** y trae un **simulador concurrente**. Usa todo lo visto en el curso: sintaxis, funciones y paquetes, arrays, slices y maps, structs y métodos, encapsulación y errores, interfaces, y concurrencia, servicios web y pruebas. Cada parte del código lleva un comentario `// Semana N` con el concepto que ilustra.
 
 Es un ejemplo para leer y modificar. Tu proyecto del curso sigue siendo tu propio sistema de gestión.
 
@@ -17,6 +17,43 @@ Para repetir siempre la misma partida (útil para comparar con un compañero), f
 ```
 go run . -semilla 42
 ```
+
+### Semana 7: servicio web, simulador y pruebas
+
+```
+go run . -web :8080                                  # el juego como servicio web
+go run . -simular golem -n 10000                     # 10 000 combates contra tres gólems
+go run . -simular golem -estrategia atacar           # lo mismo, pero solo con ataques normales
+go run . -simular golem -n 100000 -trabajadores 1    # compara el tiempo con 1 goroutine
+go test ./...                                        # todas las pruebas
+go test -v ./servidor                                # las pruebas de los servicios, una por una
+```
+
+Con el servidor corriendo, desde otra terminal (en Windows, usa Git Bash o escribe `curl.exe`):
+
+```
+curl http://localhost:8080/grupo
+curl -X POST http://localhost:8080/tienda/compras -d '{"producto": 8}'
+curl -X POST "http://localhost:8080/combate?enemigo=golem"
+curl -X POST http://localhost:8080/combate/acciones -d '{"accion": "magia", "hechizo": 3, "objetivo": 1}'
+curl "http://localhost:8080/simulaciones?enemigo=espectro&n=2000&estrategia=atacar"
+```
+
+Los GET también se pueden abrir en el navegador.
+
+| Método y ruta | Qué hace | Éxito | Errores |
+|---|---|---|---|
+| `GET /grupo` | El grupo: monedas, personajes, inventario y bolsa | 200 | — |
+| `GET /grupo/{n}` | Un personaje (1 a 3) | 200 | 400 si `{n}` no es número · 404 |
+| `PUT /grupo/{n}/arma` | Equipa un arma del inventario: `{"inventario": 1}` | 200 | 400 si no es de su clase · 404 |
+| `GET /tienda` | El catálogo | 200 | — |
+| `POST /tienda/compras` | Compra: `{"producto": 8}` | 201 | 400 JSON inválido · 404 · 409 sin monedas |
+| `POST /tienda/ventas` | Vende un arma guardada: `{"inventario": 1}` | 200 | 404 |
+| `POST /combate` | Empieza un combate; `?enemigo=golem` elige el enemigo | 201 | 400 · 409 si ya hay uno |
+| `GET /combate` | Estado del combate y de quién es el turno | 200 | 404 si no hay |
+| `POST /combate/acciones` | Actúa el personaje de turno: `atacar`, `magia`, `objeto`, `defender` o `auto` | 200 | 400 · 404 |
+| `DELETE /combate` | El grupo huye | 204 | 404 |
+| `GET /simulaciones` | `?enemigo=golem&n=1000&estrategia=atacar` | 200 | 400 |
 
 ## Cómo se juega
 
@@ -63,10 +100,14 @@ proyecto-rpg/
 ├── enemigo/          tipos de enemigo y sus afinidades
 ├── grupo/            el party, las monedas, el inventario y la bolsa
 ├── tienda/           la interfaz Articulo, el catálogo, compra y venta
-└── combate/          reglas del combate, interfaces Combatiente y ConAfinidad, fórmula de daño
+├── combate/          reglas del combate, interfaces Combatiente y ConAfinidad, fórmula de daño
+├── partida/          (semana 7) el grupo inicial, que usan la consola, el servidor y el simulador
+├── servidor/         (semana 7) los 11 servicios web, el Mutex, los structs JSON y sus pruebas
+├── simulacion/       (semana 7) combates automáticos en paralelo: goroutines, canales y WaitGroup
+└── web.go            (semana 7) arranca el servidor o el simulador desde main
 ```
 
-Los paquetes `combate`, `tienda` y `grupo` no leen el teclado ni imprimen: devuelven valores y errores, y el paquete `main` decide qué mostrar. Esa separación es la que permitirá, en la semana 7, convertir el juego en un servicio web sin reescribir las reglas.
+Los paquetes `combate`, `tienda` y `grupo` no leen el teclado ni imprimen: devuelven valores y errores, y el paquete `main` decide qué mostrar. Esa separación es la que permitió, en la semana 7, convertir el juego en un servicio web sin reescribir las reglas: el paquete `servidor` hace con HTTP lo mismo que los menús hacen con el teclado.
 
 ## Diagrama de clases
 
@@ -458,6 +499,20 @@ Detalles propios de Go:
 | 6 | Switch de tipos | `switch v := art.(type)` en `tienda.Comprar` |
 | 6 | Interfaz vacía `any` | `args ...any` en `anotar` (`TurnoEnemigos`) |
 | 6 | Interfaz `nil` | `personaje.New` rechaza `clase == nil` |
+| 7 | Goroutines con `go func() { … }()` | trabajadores de `simulacion.Simular` |
+| 7 | Canal sin búfer y con búfer, `close` y `for range` | `trabajos` y `resultados` en `Simular` |
+| 7 | `sync.WaitGroup` (`Add`, `Done`, `Wait`) | `Simular`; `TestComprasSimultaneas` |
+| 7 | Comunicar en lugar de compartir (sin Mutex) | una sola goroutine suma los resultados en `Simular` |
+| 7 | Condición de carrera y `sync.Mutex` | `Juego.mu` en `servidor/servidor.go`; `TestComprasSimultaneas` |
+| 7 | Rutas con método y comodín, `r.PathValue` | `Juego.Rutas`, `numeroDeRuta` |
+| 7 | Parámetros de la URL, `r.URL.Query().Get` | `empezarCombate`, `simular` |
+| 7 | Códigos de estado (200, 201, 204, 400, 404, 405, 409) | `responderError` traduce cada error con `errors.Is` |
+| 7 | `http.ListenAndServe` | `servirWeb` en `web.go` |
+| 7 | JSON: etiquetas, `omitempty`, `Encoder` y `Decoder` | `servidor/json.go`; `leerJSON` |
+| 7 | Los campos no exportados no viajan en el JSON | `TestCamposNoExportados`; structs `PersonajeJSON`, `GrupoJSON` |
+| 7 | Funciones como valores | `simulacion.Estrategia` (`Actuar` o `SoloAtacar`) |
+| 7 | Prueba unitaria de tabla | `combate/dano_test.go` |
+| 7 | `httptest.NewRecorder` y `httptest.NewServer` + `http.Get` | `servidor/servidor_test.go` |
 
 ### Qué cambió de la semana 5 a la 6
 
@@ -468,11 +523,27 @@ Detalles propios de Go:
 | `golpear` solo recibía enemigos; el turno enemigo repetía la cuenta | `golpear` recibe un `Combatiente` y lo usan los dos bandos |
 | La tienda solo vendía `equipo.Arma` | Vende cualquier `Articulo`: armas y pociones |
 
-## Para seguir (semana 7)
+### Qué cambió de la semana 6 a la 7
 
-- **Semana 7, concurrencia, web y *testing*:** `CalcularDano` es una función pura, así que se prueba fácil con `go test`. Los paquetes de reglas no dependen de la consola, así que se pueden exponer como servicios web con JSON (por ejemplo, `GET /grupo` o `POST /tienda/comprar`).
+| Antes (semana 6) | Ahora (semana 7) |
+|---|---|
+| Solo se jugaba en la consola | También como servicio web (`-web`) y como simulador (`-simular`) |
+| `crearGrupo` vivía en `main.go` | `partida.NuevoGrupo`, porque ahora la usan tres programas |
+| `combate.New` siempre elegía enemigos al azar | `combate.NewContra` permite elegirlos (lo usan el servicio y el simulador) |
+| No había pruebas | Pruebas unitarias, de servicios y de concurrencia: `go test ./...` |
+
+**Prueba en vivo de la condición de carrera:** comenta `j.mu.Lock()` y `defer j.mu.Unlock()` en `comprar` (`servidor/servidor.go`) y ejecuta varias veces `go test -count=1 -run Simultaneas ./servidor`. Las 500 compras responden 201, pero quedan menos pociones de las pagadas y las monedas no cuadran: dos goroutines leyeron el mismo saldo o escribieron la bolsa a la vez.
 
 ## Ideas para practicar
+
+Semana 7:
+
+1. Agrega el servicio `GET /grupo/{n}/hechizos`. ¿Qué código respondes si el personaje no sabe magia?
+2. Agrega `POST /posada`: cobra 20 monedas y recupera al grupo. ¿Qué código respondes si no alcanza? Escribe su prueba con `httptest`.
+3. Simula los cinco enemigos con las dos estrategias. ¿Contra cuáles no alcanza con atacar? ¿Por qué?
+4. Haz que el simulador también cuente las monedas ganadas. ¿Necesitas un Mutex? ¿Por qué no?
+
+Semanas anteriores:
 
 1. Agrega un enemigo nuevo al catálogo con sus debilidades. ¿Cuántos archivos tuviste que tocar?
 2. Agrega un hechizo **Hielo+** al mago negro: más potencia y más costo.

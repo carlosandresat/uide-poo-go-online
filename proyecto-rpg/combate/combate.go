@@ -31,14 +31,28 @@ type Combate struct {
 
 // New genera de 1 a 3 enemigos al azar.
 func New(g *grupo.Grupo, rng *rand.Rand) (*Combate, error) {
-	c := &Combate{grupo: g, rng: rng}
 	tipos := enemigo.Tipos()
 	cantidad := 1 + rng.IntN(3)
+	elegidos := make([]enemigo.Tipo, cantidad)
+	for i := 0; i < cantidad; i++ { // semana 1: for clásico de tres partes
+		elegidos[i] = tipos[rng.IntN(len(tipos))]
+	}
+	return NewContra(g, rng, elegidos...)
+}
+
+// NewContra crea un combate contra los enemigos indicados.
+// Semana 7: lo usan el simulador (siempre el mismo enemigo, para medir) y el
+// servicio web (POST /combate?enemigo=golem). Semana 2: función variádica.
+func NewContra(g *grupo.Grupo, rng *rand.Rand, tipos ...enemigo.Tipo) (*Combate, error) {
+	if len(tipos) == 0 {
+		return nil, fmt.Errorf("no se pudo iniciar el combate: %w", ErrObjetivoInvalido)
+	}
+	c := &Combate{grupo: g, rng: rng}
 
 	// Semana 3: map para contar cuántos hay de cada tipo.
 	repetidos := map[enemigo.Tipo]int{}
-	for i := 0; i < cantidad; i++ { // semana 1: for clásico de tres partes
-		e, err := enemigo.New(tipos[rng.IntN(len(tipos))])
+	for _, t := range tipos {
+		e, err := enemigo.New(t)
 		if err != nil {
 			return nil, fmt.Errorf("no se pudo iniciar el combate: %w", err)
 		}

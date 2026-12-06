@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Programación Orientada a Objetos (Go) · Semana 7</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400;600&family=Overpass:wght@400;600;700;800;900&display=swap">
+  <link rel="stylesheet" href="../assets/presentacion.css">
+  <script src="../assets/tema.js"></script>
+</head>
+<body data-curso="poo-go" data-formato="guiada" data-bloque2="Concurrencia: teoría y código" data-bloque3="Servicios web: teoría y código" data-bloque4="El RPG como servicio web">
+<div class="barra-lectura">
+  <a href="../index.html">Volver al curso</a>
+  <button type="button" class="boton" data-alternar-tema>Modo oscuro</button>
+</div>
+<main class="escenario">
+
+  <section class="diapositiva portada">
+    <div class="portada-panel">
+      <span>Semana</span>
+      <span class="semana-numero">7</span>
+      <span>de 7</span>
+    </div>
+    <div class="portada-texto">
+      <p class="curso">Programación Orientada a Objetos (Go)</p>
+      <h1>Concurrencia y servicios web</h1>
+      <p class="objetivo">Entender, con código, cómo se coordinan las goroutines, cómo se protege un dato compartido y cómo se construye y se prueba un servicio web con JSON. Después lo vemos funcionando en el RPG del curso.</p>
+      <p class="fecha">Lunes 7 de diciembre · 19:00 · última sesión</p>
+      <div class="recorrido-completo"></div>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Plan de hoy</h2>
+    <ol class="plan">
+      <li data-bloque="1">Mentimeter de inicio (no hace falta haber leído nada) y pista para el Aprendizaje Práctico.</li>
+      <li data-bloque="2">Concurrencia: goroutines, WaitGroup, canales y condiciones de carrera, cada idea con su código.</li>
+      <li data-bloque="3">Servicios web: HTTP, el enrutador, JSON y pruebas con <code>httptest</code>.</li>
+      <li data-bloque="4">El RPG del curso convertido en servicio web: lo leemos, lo ejecutamos y lo rompemos a propósito.</li>
+      <li data-bloque="5">Repaso, Mentimeter de cierre y dudas del trabajo final.</li>
+    </ol>
+  </section>
+
+  <!-- ============ BLOQUE 1 · PUENTE ============ -->
+
+  <section class="diapositiva bloque" data-bloque="1">
+    <span class="numero">1</span>
+    <div class="bloque-texto">
+      <h2></h2>
+      <p class="minutos"></p>
+      <p>Abre el enlace del Mentimeter que está en el chat (o entra a menti.com con el código). Son cuatro preguntas rápidas y anónimas.</p>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Mentimeter de inicio</h2>
+    <div class="dos-columnas">
+      <div>
+        <ol>
+          <li>En Java o Python, ¿has usado hilos (<code>Thread</code>, <code>threading</code>)?</li>
+          <li>Dos cajeros descuentan $10 de la misma cuenta de $100 <strong>al mismo tiempo</strong>. ¿Cuánto puede quedar?</li>
+          <li>¿Qué códigos de estado HTTP conoces? Escribe los que recuerdes.</li>
+          <li>Cuando abres una página en el navegador, ¿qué método HTTP crees que usa?</li>
+        </ol>
+        <p class="nota">No hay respuestas malas: es para saber desde dónde partimos.</p>
+      </div>
+      <div>
+        <h3>Lo retomamos hoy</h3>
+        <ul class="ideas compactas">
+          <li data-paso="1"><span>La pregunta 2 es una <strong>condición de carrera</strong>. La vemos paso a paso en el bloque 2 y la provocamos a propósito en el RPG.</span></li>
+          <li data-paso="2"><span>Las preguntas 3 y 4 son el idioma de los <strong>servicios web</strong>, el tema del bloque 3.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Para el Aprendizaje Práctico de este domingo</h2>
+    <p class="pista">Esta semana hay dos cuestionarios. En concurrencia: qué palabra lanza una goroutine, cuándo bloquea un canal con y sin búfer, qué pasa al cerrarlo y para qué sirven WaitGroup, Mutex y atomic. En web: qué paquete crea el servidor, qué significa cada método y código de estado, cómo se registra una ruta y qué hace cada función de JSON y de pruebas.</p>
+    <p class="nota">Una pista, no la pregunta. Los cuestionarios vencen el domingo 13 de diciembre, el mismo día que la Evaluación en Contacto con el Docente. Todo está en el repaso del final.</p>
+  </section>
+
+  <!-- ============ BLOQUE 2 · CONCURRENCIA ============ -->
+
+  <section class="diapositiva bloque" data-bloque="2">
+    <span class="numero">2</span>
+    <div class="bloque-texto">
+      <h2></h2>
+      <p class="minutos"></p>
+      <p>Goroutines, WaitGroup, canales y condiciones de carrera. Cada idea, con su código.</p>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Si vienes de Java o Python</h2>
+    <table class="tabla">
+      <thead><tr><th>Para…</th><th>Java</th><th>Python</th><th>Go</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>Ejecutar algo a la vez</td><td><code>new Thread(r).start()</code></td><td><code>threading.Thread(...).start()</code></td><td class="resultado"><code>go f()</code></td></tr>
+        <tr data-paso="2"><td>Esperar a que terminen</td><td><code>t.join()</code></td><td><code>t.join()</code></td><td class="resultado"><code>sync.WaitGroup</code></td></tr>
+        <tr data-paso="3"><td>Pasar datos entre hilos</td><td><code>BlockingQueue</code></td><td><code>queue.Queue</code></td><td class="resultado">canal: <code>chan T</code></td></tr>
+        <tr data-paso="4"><td>Proteger un dato compartido</td><td><code>synchronized</code></td><td><code>threading.Lock</code></td><td class="resultado"><code>sync.Mutex</code></td></tr>
+        <tr data-paso="5"><td>Un servidor web</td><td>Spring</td><td>Flask</td><td class="resultado"><code>net/http</code> (viene con Go)</td></tr>
+        <tr data-paso="6"><td>JSON y pruebas</td><td>Jackson · JUnit</td><td><code>json</code> · pytest</td><td class="resultado"><code>encoding/json</code> · <code>testing</code></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Una goroutine es una función común lanzada con <code>go</code></h2>
+    <div class="dos-columnas" style="grid-template-columns: 1fr 1.2fr">
+      <pre style="font-size: calc(var(--u) * 2.6)"><code>func trabajar(id int) {
+    fmt.Println("trabajo", id)
+}
+
+func main() {
+<span class="clave">    go trabajar(1) // a la vez</span>
+    trabajar(2)    // aquí mismo
+}</code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span>La palabra es <strong><code>go</code></strong> delante de una llamada. No hay palabra <code>goroutine</code> ni tipo especial de función.</span></li>
+        <li data-paso="2"><span>Corre de forma <strong>concurrente</strong>: el programa no espera a que termine para seguir.</span></li>
+        <li data-paso="3"><span><strong>Concurrente</strong>: varias tareas en curso. <strong>Paralelo</strong>: a la vez en varios núcleos. Go reparte las goroutines entre los núcleos.</span></li>
+        <li data-paso="4"><span>Si una goroutine se bloquea (canal, candado, red), solo ella se pausa.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Por qué miles de goroutines sí, y miles de hilos no</h2>
+    <figure>
+      <svg viewBox="0 0 1000 400" role="img" aria-label="Cien mil goroutines repartidas por el planificador de Go en cuatro hilos del sistema operativo, uno por núcleo. Cada goroutine empieza con 8 KB de pila en Windows; un hilo del sistema reserva del orden de 1 MB." style="width:100%;height:auto;max-height:calc(var(--u) * 56);display:block;font-family:var(--f-texto)">
+        <rect x="10" y="20" width="300" height="300" rx="10" style="fill:var(--superficie);stroke:var(--regla);stroke-width:2.5"/>
+        <text x="160" y="56" text-anchor="middle" style="fill:var(--tinta);font-size:22px;font-weight:800">100 000 goroutines</text>
+        <g style="fill:var(--guinda)">
+          <circle cx="45" cy="95" r="9"/><circle cx="75" cy="95" r="9"/><circle cx="105" cy="95" r="9"/><circle cx="135" cy="95" r="9"/><circle cx="165" cy="95" r="9"/><circle cx="195" cy="95" r="9"/><circle cx="225" cy="95" r="9"/><circle cx="255" cy="95" r="9"/>
+          <circle cx="45" cy="125" r="9"/><circle cx="75" cy="125" r="9"/><circle cx="105" cy="125" r="9"/><circle cx="135" cy="125" r="9"/><circle cx="165" cy="125" r="9"/><circle cx="195" cy="125" r="9"/><circle cx="225" cy="125" r="9"/><circle cx="255" cy="125" r="9"/>
+          <circle cx="45" cy="155" r="9"/><circle cx="75" cy="155" r="9"/><circle cx="105" cy="155" r="9"/><circle cx="135" cy="155" r="9"/><circle cx="165" cy="155" r="9"/><circle cx="195" cy="155" r="9"/><circle cx="225" cy="155" r="9"/><circle cx="255" cy="155" r="9"/>
+        </g>
+        <text x="160" y="200" text-anchor="middle" style="fill:var(--tinta-suave);font-size:30px;font-weight:800">⋮</text>
+        <text x="160" y="250" text-anchor="middle" style="fill:var(--tinta);font-size:19px;font-weight:700">8 KB de pila al empezar</text>
+        <text x="160" y="278" text-anchor="middle" style="fill:var(--tinta-suave);font-size:17px">(medido en Windows; 2 KB en Linux)</text>
+        <text x="160" y="304" text-anchor="middle" style="fill:var(--tinta-suave);font-size:17px">y crece solo si hace falta</text>
+
+        <line x1="318" y1="170" x2="392" y2="170" style="stroke:var(--tinta);stroke-width:3"/>
+        <polygon points="392,162 406,170 392,178" style="fill:var(--tinta)"/>
+        <rect x="410" y="110" width="200" height="120" rx="10" style="fill:var(--caja-diagrama)"/>
+        <text x="510" y="160" text-anchor="middle" style="fill:var(--texto-caja-diagrama);font-size:20px;font-weight:800">planificador</text>
+        <text x="510" y="188" text-anchor="middle" style="fill:var(--texto-caja-diagrama);font-size:20px;font-weight:800">de Go</text>
+        <line x1="618" y1="170" x2="692" y2="170" style="stroke:var(--tinta);stroke-width:3"/>
+        <polygon points="692,162 706,170 692,178" style="fill:var(--tinta)"/>
+
+        <rect x="710" y="20" width="280" height="300" rx="10" style="fill:var(--superficie);stroke:var(--regla);stroke-width:2.5"/>
+        <text x="850" y="56" text-anchor="middle" style="fill:var(--tinta);font-size:22px;font-weight:800">4 hilos del sistema</text>
+        <g style="fill:none;stroke:var(--tinta-suave);stroke-width:5">
+          <rect x="740" y="80" width="220" height="30" rx="6"/><rect x="740" y="122" width="220" height="30" rx="6"/><rect x="740" y="164" width="220" height="30" rx="6"/><rect x="740" y="206" width="220" height="30" rx="6"/>
+        </g>
+        <text x="850" y="272" text-anchor="middle" style="fill:var(--tinta);font-size:19px;font-weight:700">uno por núcleo (GOMAXPROCS)</text>
+        <text x="850" y="300" text-anchor="middle" style="fill:var(--tinta-suave);font-size:17px">cada hilo reserva ~1 MB de pila</text>
+
+        <text x="500" y="368" text-anchor="middle" style="fill:var(--tinta);font-size:21px;font-weight:700">100 000 goroutines ocuparon 0,8 GB de pila. 100 000 hilos de 1 MB reservarían ~100 GB.</text>
+      </svg>
+    </figure>
+    <p class="nota">Medido con <code>runtime.MemStats</code> en un equipo de 4 núcleos con Go 1.25. Por eso las goroutines escalan: se pueden crear muchas más que hilos.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Esperar a que terminen: <code>sync.WaitGroup</code></h2>
+    <figure id="anim-waitgroup">
+      <figcaption class="solo-lector">Línea de tiempo de main y tres goroutines. Sin WaitGroup, main termina y el programa corta las goroutines. Con WaitGroup: Add(1) antes de cada go, Wait bloquea a main y cada Done baja el contador; cuando llega a cero, main continúa. La misma WaitGroup sirve para una segunda ronda. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span><span data-paso="8"></span></figcaption>
+    </figure>
+  </section>
+
+  <section class="diapositiva">
+    <h2>El patrón completo, en código</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.15fr 1fr">
+      <pre style="font-size: calc(var(--u) * 2.6)"><code>var wg sync.WaitGroup
+for i := 1; i &lt;= 3; i++ {
+<span class="clave">    wg.Add(1)         // antes del go</span>
+    go func(id int) {
+<span class="clave">        defer wg.Done()</span>
+        trabajar(id)
+    }(i)
+}
+<span class="clave">wg.Wait()             // main espera</span>
+fmt.Println("listas las tres")</code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span><code>Add(1)</code> va <strong>antes</strong> de <code>go</code>: si fuera adentro, <code>Wait</code> podría ver el contador en 0 antes de tiempo.</span></li>
+        <li data-paso="2"><span><code>defer wg.Done()</code> asegura el aviso aunque la función salga por un <code>return</code> temprano.</span></li>
+        <li data-paso="3"><span>La WaitGroup es segura entre goroutines y se puede reutilizar para otra ronda. Pruébalo: <code>ejemplos/goroutines</code>.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Canales: comunicar y sincronizar</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.1fr 1fr">
+      <pre style="font-size: calc(var(--u) * 2.5)"><code><span class="clave">ch := make(chan int)    // sin búfer</span>
+<span class="clave">bu := make(chan int, 2) // búfer de 2</span>
+
+ch &lt;- 5      // enviar
+v := &lt;-ch    // recibir
+close(ch)    // no se envía más
+
+for v := range bu { // hasta que esté
+    fmt.Println(v)  // cerrado y vacío
+}
+v, ok := &lt;-bu // cerrado y vacío:
+              // v = 0, ok = false</code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span>Un canal se crea con <code>make</code>. Declarado con <code>var ch chan int</code> es <code>nil</code> y bloquea para siempre.</span></li>
+        <li data-paso="2"><span><strong>Sin búfer</strong>, cada envío espera a un receptor: envío y recepción se sincronizan.</span></li>
+        <li data-paso="3"><span><strong>Con búfer</strong>, el envío solo espera si está lleno, y la recepción si está vacío. La capacidad se fija en <code>make</code> y no crece.</span></li>
+        <li data-paso="4"><span>Los valores salen en el orden en que entraron.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Sin búfer y con búfer</h2>
+    <figure id="anim-canales">
+      <figcaption class="solo-lector">Sin búfer, el envío espera a que alguien reciba. Con búfer de 2, el emisor envía dos valores sin esperar y se bloquea en el tercero hasta que main recibe el primero. Al cerrar, main recibe lo que quedaba y luego el valor cero con ok falso. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span><span data-paso="8"></span></figcaption>
+    </figure>
+  </section>
+
+  <section class="diapositiva pregunta">
+    <p class="nota">Predice antes de avanzar y escríbelo en el chat</p>
+    <p class="enunciado">¿Qué imprime este programa?</p>
+    <div class="dos-columnas" style="grid-template-columns: 1.4fr 1fr; align-items: center">
+    <pre style="font-size: calc(var(--u) * 2.9)"><code>ch := make(chan string, 3)
+ch &lt;- "x"
+ch &lt;- "y"
+close(ch)
+for v := range ch {
+    fmt.Print(v)
+}
+fmt.Println(len(ch))</code></pre>
+      <ul class="ideas compactas">
+        <li><span>¿Se puede recibir de un canal cerrado?</span></li>
+        <li><span>¿Cuándo termina el <code>for range</code>?</span></li>
+        <li><span>¿Cuánto vale <code>len(ch)</code> al final?</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Sigue el canal, paso a paso</h2>
+    <table class="tabla">
+      <thead><tr><th>Línea</th><th>Qué pasa</th><th>En el búfer</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td><code>make(chan string, 3)</code></td><td>Canal con capacidad para 3 valores</td><td class="resultado">vacío</td></tr>
+        <tr data-paso="2"><td><code>ch &lt;- "x"</code> · <code>ch &lt;- "y"</code></td><td>Hay espacio: los envíos no bloquean</td><td class="resultado">x y</td></tr>
+        <tr data-paso="3"><td><code>close(ch)</code></td><td>Ya no se puede enviar; lo que quedó <strong>sí</strong> se puede recibir</td><td class="resultado">x y</td></tr>
+        <tr data-paso="4"><td><code>for v := range ch</code></td><td>Recibe en orden de llegada y termina cuando el canal está cerrado y vacío</td><td class="resultado">vacío</td></tr>
+        <tr data-paso="5" class="fin"><td><code>len(ch)</code></td><td>Cuántos quedan en el búfer</td><td>0</td></tr>
+      </tbody>
+    </table>
+    <p data-paso="6">Imprime <mark>xy0</mark>. Cerrar no borra lo que había. Lo que sí produce <em>panic</em> es enviar a un canal cerrado o cerrarlo dos veces.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Condición de carrera, paso a paso</h2>
+    <figure id="anim-carrera">
+      <figcaption class="solo-lector">Dos goroutines ejecutan visitas++ sobre el mismo valor. Sin protección, ambas leen 5 y escriben 6. Con un Mutex, B espera, lee 6 y escribe 7. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span><span data-paso="8"></span><span data-paso="9"></span><span data-paso="10"></span><span data-paso="11"></span><span data-paso="12"></span><span data-paso="13"></span><span data-paso="14"></span><span data-paso="15"></span></figcaption>
+    </figure>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Tres formas de evitarla</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1fr 1fr 1fr">
+      <div>
+        <h3><code>sync.Mutex</code></h3>
+        <pre class="compacto" style="font-size: calc(var(--u) * 2.45)"><code>var mu sync.Mutex
+<span class="clave">mu.Lock()</span>
+visitas++
+<span class="clave">mu.Unlock()</span></code></pre>
+        <p class="nota">Una goroutine a la vez. Lo más directo para un <code>map</code> o un struct compartido.</p>
+      </div>
+      <div>
+        <h3><code>sync/atomic</code></h3>
+        <pre class="compacto" style="font-size: calc(var(--u) * 2.45)"><code>var visitas atomic.Int64
+<span class="clave">visitas.Add(1)</span>
+n := visitas.Load()</code></pre>
+        <p class="nota">Operaciones atómicas sin bloquear. <code>atomic.Value</code> guarda y lee un valor de cualquier tipo.</p>
+      </div>
+      <div>
+        <h3>Un canal</h3>
+        <pre class="compacto" style="font-size: calc(var(--u) * 2.45)"><code>sumas := make(chan int)
+// muchas goroutines:
+<span class="clave">sumas &lt;- 1</span>
+// UNA sola suma:
+for s := range sumas {
+    visitas += s
+}</code></pre>
+        <p class="nota">Nadie comparte el dato: «comparte memoria comunicándote».</p>
+      </div>
+    </div>
+    <table class="tabla" data-paso="1">
+      <thead><tr><th>1000 goroutines suman 1 a <code>visitas</code></th><th>sin protección</th><th>Mutex</th><th>atomic</th><th>canal</th></tr></thead>
+      <tbody><tr><td>Resultado (<code>ejemplos/carrera</code>, tres ejecuciones)</td><td class="resultado">980, 973, 971</td><td class="resultado">1000</td><td class="resultado">1000</td><td class="resultado">1000</td></tr></tbody>
+    </table>
+  </section>
+
+  <!-- ============ BLOQUE 3 · SERVICIOS WEB ============ -->
+
+  <section class="diapositiva bloque" data-bloque="3">
+    <span class="numero">3</span>
+    <div class="bloque-texto">
+      <h2></h2>
+      <p class="minutos"></p>
+      <p>HTTP, el enrutador de <code>net/http</code>, JSON y pruebas con <code>httptest</code>.</p>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Una solicitud y su respuesta</h2>
+    <div class="dos-columnas">
+      <div>
+        <h3>Lo que envía el cliente</h3>
+        <pre class="compacto"><code><span class="clave">POST /tienda/compras HTTP/1.1</span>
+Host: localhost:8080
+Content-Type: application/json
+
+{"producto": 8}</code></pre>
+        <ul class="ideas compactas">
+          <li data-paso="1"><span><strong>Método</strong> (POST) y <strong>ruta</strong> (<code>/tienda/compras</code>): qué quieres y sobre qué.</span></li>
+          <li data-paso="2"><span><strong>Encabezados</strong> y <strong>cuerpo</strong>: aquí, el dato en JSON.</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>Lo que responde el servidor</h3>
+        <pre class="compacto"><code><span class="clave">HTTP/1.1 201 Created</span>
+Content-Type: application/json
+
+{"compraste": {"nombre": "Poción", …},
+ "monedas": 85}</code></pre>
+        <ul class="ideas compactas">
+          <li data-paso="3"><span>El <strong>código de estado</strong> dice cómo salió; el cuerpo, el resultado.</span></li>
+          <li data-paso="4"><span>Un servicio web es eso: recibe solicitudes y responde datos (casi siempre JSON), no páginas.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Métodos y códigos de estado</h2>
+    <div class="dos-columnas">
+      <table class="tabla">
+        <thead><tr><th>Método</th><th>Para</th></tr></thead>
+        <tbody>
+          <tr data-paso="1"><td><code>GET</code></td><td>Leer (el navegador lo usa al abrir una página)</td></tr>
+          <tr data-paso="1"><td><code>POST</code></td><td>Crear algo nuevo</td></tr>
+          <tr data-paso="1"><td><code>PUT</code></td><td>Reemplazar o actualizar</td></tr>
+          <tr data-paso="1"><td><code>DELETE</code></td><td>Eliminar</td></tr>
+        </tbody>
+      </table>
+      <table class="tabla">
+        <thead><tr><th>Código</th><th>Significa</th></tr></thead>
+        <tbody>
+          <tr data-paso="2"><td>200 · 201 · 204</td><td>Bien · creado · bien, sin contenido</td></tr>
+          <tr data-paso="3"><td>400</td><td>La solicitud está mal (JSON inválido)</td></tr>
+          <tr data-paso="3"><td>404 · 405</td><td>No existe · método no permitido</td></tr>
+          <tr data-paso="3"><td>409</td><td>Choca con el estado actual</td></tr>
+          <tr data-paso="4"><td>500</td><td>Falló el servidor</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="nota" data-paso="4">La familia lo dice todo: 2xx salió bien, 4xx el cliente pidió algo mal, 5xx falló el servidor.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Un servidor con <code>net/http</code></h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.3fr 1fr">
+      <pre style="font-size: calc(var(--u) * 2.35)"><code>func estado(w http.ResponseWriter, r *http.Request) {
+    w.Header().Set("Content-Type", "application/json")
+<span class="clave">    w.WriteHeader(http.StatusOK)  // 200</span>
+    fmt.Fprint(w, `{"estado": "ok"}`)
+}
+
+func main() {
+<span class="clave">    http.HandleFunc("GET /estado", estado) // 1</span>
+<span class="clave">    http.ListenAndServe(":8080", nil)     // 2</span>
+}</code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span><code>net/http</code> trae el servidor y el cliente. No se instala nada.</span></li>
+        <li data-paso="2"><span>Un <strong>handler</strong> recibe <code>w</code> (para responder) y <code>r</code> (la solicitud). <code>HandleFunc</code> registra una función; <code>Handle</code>, un tipo con <code>ServeHTTP</code> (la interfaz <code>http.Handler</code>).</span></li>
+        <li data-paso="3"><span>(1) registrar la ruta, (2) iniciar. <code>ListenAndServe</code> atiende <strong>cada solicitud en su propia goroutine</strong>.</span></li>
+        <li data-paso="4"><span>Primero <code>WriteHeader</code>, después el cuerpo; al revés, el código queda en 200.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>El enrutador elige el handler</h2>
+    <figure id="anim-enrutador">
+      <figcaption class="solo-lector">Las solicitudes se comparan con los patrones del RPG. GET /grupo/2 llega a verPersonaje y r.PathValue("n") vale "2": 200. GET /grupo/7 llega al mismo handler, que responde 404. POST /tienda/compras: 201. DELETE /tienda: la ruta existe solo con GET y el enrutador responde 405. GET /posada no coincide con nada: 404. POST /combate?enemigo=golem: Query().Get("enemigo") vale "golem": 201. Un patrón sin método atiende todos los métodos. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span></figcaption>
+    </figure>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Cada solicitud, su propia goroutine</h2>
+    <figure class="secuencia" data-actores="Cliente, Servidor, Handler, Juego" data-paso-inicio="1" data-espacio="66">
+      <ol>
+        <li data-de="Cliente" data-a="Servidor">POST /tienda/compras {JSON}</li>
+        <li data-de="Servidor" data-a="Handler" data-nota="cada solicitud, su propia goroutine">patrón «POST /tienda/compras»</li>
+        <li data-de="Handler" data-a="Handler" data-nota="json.Decoder">JSON → struct</li>
+        <li data-de="Handler" data-a="Juego">mu.Lock() · compra · mu.Unlock()</li>
+        <li data-de="Handler" data-a="Cliente" data-tipo="respuesta">201 Created {JSON}</li>
+      </ol>
+      <figcaption>Una compra en el RPG: el servidor lanza una goroutine por solicitud, el handler decodifica el JSON, compra con el Mutex tomado y responde 201 con el resultado en JSON. Si llegan dos compras a la vez, hay dos goroutines tocando el mismo grupo: por eso el Mutex.</figcaption>
+    </figure>
+  </section>
+
+  <section class="diapositiva">
+    <h2>JSON con <code>encoding/json</code></h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.2fr 1fr">
+      <pre style="font-size: calc(var(--u) * 2.5)"><code><span class="clave">datos, err := json.Marshal(p)</span>
+// struct → JSON
+<span class="clave">err = json.Unmarshal(datos, &amp;p)</span>
+// JSON → struct
+
+// En un servicio, del cuerpo y hacia w:
+json.NewDecoder(r.Body).Decode(&amp;pedido)
+json.NewEncoder(w).Encode(respuesta)</code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span>Es un solo paquete, <code>encoding/json</code>; en el código se usa como <code>json.</code></span></li>
+        <li data-paso="2"><span><code>Marshal</code> convierte structs, <em>slices</em> y también <em>maps</em>.</span></li>
+        <li data-paso="3"><span><code>Unmarshal</code> necesita un puntero (<code>&amp;p</code>) para llenar la variable, y devuelve un error si el JSON está mal o si un tipo no coincide.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Del struct al JSON, campo por campo</h2>
+    <figure id="anim-json">
+      <figcaption class="solo-lector">json.Marshal de un Personaje: la etiqueta json:"nombre" elige la clave; sin etiqueta, la clave es el nombre del campo (Clase); con omitempty, un campo vacío no aparece; mp, en minúscula, no viaja. json.Unmarshal: una clave desconocida se ignora sin error, las mayúsculas no importan al leer y texto donde va un int produce un error. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span></figcaption>
+    </figure>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Probar un servicio sin abrir el navegador</h2>
+    <div class="dos-columnas">
+      <div>
+        <h3>1. <code>httptest.NewRecorder</code></h3>
+        <pre class="compacto" style="font-size: calc(var(--u) * 2.45)"><code>req := httptest.NewRequest("GET", "/grupo", nil)
+rec := httptest.NewRecorder()
+<span class="clave">rutas.ServeHTTP(rec, req)   // directo, sin red</span>
+if rec.Code != http.StatusOK {
+    t.Errorf("código %d", rec.Code)
+}</code></pre>
+        <p class="nota">Llama al handler en memoria y guarda el código y el cuerpo que escribió. Rápido: ideal para una prueba por servicio.</p>
+      </div>
+      <div>
+        <h3>2. <code>httptest.NewServer</code></h3>
+        <pre class="compacto" style="font-size: calc(var(--u) * 2.45)"><code><span class="clave">srv := httptest.NewServer(rutas)</span>
+defer srv.Close()
+<span class="clave">resp, err := http.Get(srv.URL + "/tienda")</span>
+if err != nil {
+    t.Fatal(err)
+}</code></pre>
+        <p class="nota">Levanta un servidor de verdad en un puerto libre de <code>localhost</code>. Se le habla con un cliente HTTP normal: <code>http.Get</code>, <code>http.Post</code>.</p>
+      </div>
+    </div>
+    <p class="nota" data-paso="1">Las dos van en un archivo <code>_test.go</code>, en funciones <code>TestXxx(t *testing.T)</code>, y se ejecutan con <code>go test</code>.</p>
+  </section>
+
+  <!-- ============ BLOQUE 4 · EL RPG ============ -->
+
+  <section class="diapositiva bloque" data-bloque="4">
+    <span class="numero">4</span>
+    <div class="bloque-texto">
+      <h2></h2>
+      <p class="minutos"></p>
+      <p>Abre <a href="../ver.html?f=proyecto-rpg/README.md">el proyecto RPG</a> en GitHub o en tu editor: todo lo de hoy, funcionando en un mismo sistema.</p>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>El mismo juego, tres programas</h2>
+    <figure>
+      <svg viewBox="0 0 1000 360" role="img" aria-label="Las reglas del juego (paquetes grupo, tienda y combate) no cambian. Las usan tres programas: la consola, el servidor web y el simulador." style="width:100%;height:auto;max-height:calc(var(--u) * 52);display:block;font-family:var(--f-texto)">
+        <rect x="300" y="230" width="400" height="110" rx="10" style="fill:var(--caja-diagrama)"/>
+        <text x="500" y="275" text-anchor="middle" style="fill:var(--texto-caja-diagrama);font-size:22px;font-weight:800">Reglas (semanas 1–6, sin cambios)</text>
+        <text x="500" y="310" text-anchor="middle" style="fill:var(--texto-caja-diagrama);font-family:var(--f-codigo);font-size:19px">grupo · tienda · combate · personaje</text>
+        <g style="fill:var(--superficie);stroke:var(--regla);stroke-width:2.5">
+          <rect x="20" y="20" width="290" height="130" rx="10"/><rect x="355" y="20" width="290" height="130" rx="10"/><rect x="690" y="20" width="290" height="130" rx="10"/>
+        </g>
+        <g style="fill:var(--tinta);font-size:21px;font-weight:800" text-anchor="middle">
+          <text x="165" y="58">Consola</text><text x="500" y="58">Servidor web</text><text x="835" y="58">Simulador</text>
+        </g>
+        <g style="fill:var(--tinta);font-family:var(--f-codigo);font-size:17px" text-anchor="middle">
+          <text x="165" y="92">go run .</text><text x="500" y="92">go run . -web :8080</text><text x="835" y="92">go run . -simular golem</text>
+        </g>
+        <g style="fill:var(--tinta-suave);font-size:17px" text-anchor="middle">
+          <text x="165" y="126">menús y teclado</text><text x="500" y="126">HTTP, JSON y un Mutex</text><text x="835" y="126">goroutines y canales</text>
+        </g>
+        <g style="stroke:var(--tinta);stroke-width:3">
+          <line x1="165" y1="152" x2="380" y2="226"/><line x1="500" y1="152" x2="500" y2="226"/><line x1="835" y1="152" x2="620" y2="226"/>
+        </g>
+      </svg>
+    </figure>
+    <p class="nota">Desde la semana 2, las reglas no leen el teclado ni imprimen: devuelven valores y errores. Por eso convertir el juego en un servicio fue agregar un paquete, <code>servidor</code>, sin reescribir nada.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Los 11 servicios del RPG</h2>
+    <table class="tabla" style="font-size: calc(var(--u) * 2.55)">
+      <thead><tr><th>Método y ruta</th><th>Qué hace</th><th>Éxito</th><th>Errores</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /grupo</code> · <code>GET /grupo/{n}</code></td><td>El grupo completo · un personaje</td><td class="resultado">200</td><td>400 · 404</td></tr>
+        <tr><td><code>PUT /grupo/{n}/arma</code></td><td>Equipa un arma del inventario</td><td class="resultado">200</td><td>400 · 404</td></tr>
+        <tr><td><code>GET /tienda</code></td><td>El catálogo</td><td class="resultado">200</td><td>—</td></tr>
+        <tr><td><code>POST /tienda/compras</code> · <code>/ventas</code></td><td>Comprar · vender un arma</td><td class="resultado">201 · 200</td><td>400 · 404 · 409</td></tr>
+        <tr><td><code>POST</code> · <code>GET</code> · <code>DELETE /combate</code></td><td>Empezar · ver · huir</td><td class="resultado">201 · 200 · 204</td><td>404 · 409</td></tr>
+        <tr><td><code>POST /combate/acciones</code></td><td>Actúa el personaje de turno</td><td class="resultado">200</td><td>400 · 404</td></tr>
+        <tr><td><code>GET /simulaciones?enemigo=golem&amp;n=1000</code></td><td>Simula combates en paralelo</td><td class="resultado">200</td><td>400</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="diapositiva">
+    <h2>El estado compartido y su Mutex</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.35fr 1fr">
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.2)"><code>type Juego struct {
+<span class="clave">    mu     sync.Mutex</span>
+    grupo  *grupo.Grupo
+    tienda *tienda.Tienda // ...
+}
+
+func (j *Juego) comprar(w http.ResponseWriter,
+    r *http.Request) {
+    var pedido pedidoCompra
+    if err := leerJSON(r, &amp;pedido); err != nil {
+        responderError(w, err) // 400
+        return
+    }
+<span class="clave">    j.mu.Lock()</span>
+<span class="clave">    defer j.mu.Unlock()</span>
+    art, err := j.tienda.Comprar(j.grupo, pedido.Producto-1)
+    if err != nil {
+        responderError(w, err) // 404 o 409
+        return
+    }
+    responderJSON(w, http.StatusCreated, ...) // 201
+}</code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span>Una partida y muchas solicitudes, cada una en su goroutine: el grupo es un dato compartido.</span></li>
+        <li data-paso="2"><span>Todos los handlers que leen o cambian el juego toman el Mutex. Leer sin él también es una carrera.</span></li>
+        <li data-paso="3"><span><code>defer</code> libera el candado aunque haya un <code>return</code> temprano.</span></li>
+        <li data-paso="4"><span>El JSON se lee <strong>antes</strong> del Mutex: nadie espera a un cuerpo lento.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Errores de Go, códigos de HTTP</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.35fr 1fr">
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.35)"><code>func responderError(w http.ResponseWriter, err error) {
+    codigo := http.StatusBadRequest  // 400
+    switch {
+<span class="clave">    case errors.Is(err, grupo.ErrIndiceInvalido),</span>
+        errors.Is(err, tienda.ErrProductoInexistente):
+        codigo = http.StatusNotFound // 404
+<span class="clave">    case errors.Is(err, grupo.ErrMonedasInsuficientes):</span>
+        codigo = http.StatusConflict // 409
+    }
+    responderJSON(w, codigo,
+        map[string]string{"error": err.Error()})
+}</code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span>Los errores con nombre de la semana 5 sirven ahora para elegir el código. <code>errors.Is</code> los reconoce aunque vengan envueltos desde otro paquete.</span></li>
+        <li data-paso="2"><span>El cliente recibe el código y un JSON con el mensaje: <code>{"error": "necesitas 200 y tienes 85: monedas insuficientes"}</code>.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Por qué hay structs aparte para el JSON</h2>
+    <div class="dos-columnas">
+      <div>
+        <pre class="compacto" style="font-size: calc(var(--u) * 2.45)"><code>datos, _ := json.Marshal(j.grupo)
+fmt.Println(string(datos))
+<span class="clave">// {}</span></code></pre>
+        <p data-paso="1">Desde la semana 5, <code>Grupo</code> y <code>Personaje</code> tienen <strong>todos</strong> sus campos en minúscula para protegerlos. JSON no los ve: sale <code>{}</code>. Lo comprueba <code>TestCamposNoExportados</code>.</p>
+      </div>
+      <div>
+        <pre class="compacto" style="font-size: calc(var(--u) * 2.3)"><code>type PersonajeJSON struct {
+    Nombre   string `json:"nombre"`
+    Vida     int    `json:"vida"`
+    VidaMax  int    `json:"vidaMax"`
+    ...
+<span class="clave">    Hechizos []HechizoJSON</span>
+<span class="clave">        `json:"hechizos,omitempty"`</span>
+}</code></pre>
+        <p data-paso="2">La solución no es exportar los campos (se pierde la encapsulación), sino armar un struct de transporte con los <em>getters</em>. Con <code>omitempty</code>, el guerrero no trae la clave <code>hechizos</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>En vivo: el servidor y sus pruebas</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.3fr 1fr">
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.2)"><code>$ go run . -web :8080
+$ curl -X POST localhost:8080/tienda/compras \
+       -d '{"producto": 8}'
+<span class="clave">201 {"compraste":{"nombre":"Poción",…},"monedas":85}</span>
+$ curl -X POST localhost:8080/tienda/compras \
+       -d '{"producto": 3}'
+<span class="clave">409 {"error":"… tienes 85: monedas insuficientes"}</span>
+$ curl -X DELETE localhost:8080/tienda
+<span class="clave">405 Method Not Allowed</span>
+
+$ go test ./...
+ok  rpg/combate · rpg/servidor · rpg/simulacion</code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span><code>combate/dano_test.go</code>: prueba unitaria de tabla para <code>CalcularDano</code>, una función pura.</span></li>
+        <li data-paso="2"><span><code>servidor_test.go</code>: una tabla con 15 solicitudes y su código esperado, un combate completo por HTTP y <code>NewServer</code> + <code>http.Get</code>.</span></li>
+        <li data-paso="3"><span>Respuestas verificadas con el servidor real (semilla 42). En Windows, usa Git Bash o <code>curl.exe</code>.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>500 compras a la vez</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.3fr 1fr">
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.25)"><code>j := nuevoJuego(t, 10_000) // 10 000 monedas
+<span class="clave">var wg sync.WaitGroup</span>
+codigos := make(chan int, 500)
+for i := 0; i &lt; 500; i++ {
+<span class="clave">    wg.Add(1)</span>
+<span class="clave">    go func() {</span>
+        defer wg.Done()
+        // POST /tienda/compras {"producto": 8}
+        codigos &lt;- rec.Code
+    }()
+}
+<span class="clave">wg.Wait()</span>
+close(codigos)
+// quiero 500 compras, 2500 monedas,
+// 502 pociones (la Poción cuesta 15)</code></pre>
+      <table class="tabla" data-paso="1">
+        <thead><tr><th>Ejecución</th><th>Monedas</th><th>Pociones</th></tr></thead>
+        <tbody>
+          <tr><td>Con Mutex</td><td class="resultado">2500</td><td class="resultado">502</td></tr>
+          <tr><td>Sin Mutex, 1</td><td class="resultado">2740</td><td class="resultado">482</td></tr>
+          <tr><td>Sin Mutex, 2</td><td class="resultado">2695</td><td class="resultado">462</td></tr>
+          <tr><td>Sin Mutex, 3</td><td class="resultado">2575</td><td class="resultado">493</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="nota" data-paso="2">Sin Mutex, las 500 responden 201, pero se cobra de menos y se pierden pociones: dos goroutines leyeron el mismo saldo o hicieron <code>append</code> a la vez. Cambia en cada ejecución. Pruébalo: comenta el Mutex de <code>comprar</code> y ejecuta <code>go test -count=1 -run Simultaneas ./servidor</code>.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>El simulador: goroutines, canales y WaitGroup juntos</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1.35fr 1fr">
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.05); line-height: 1.38"><code>trabajos := make(chan int)            // sin búfer
+resultados := make(chan combateJugado, w)
+var wg sync.WaitGroup
+for k := 0; k &lt; w; k++ {              // 1. trabajadores
+    wg.Add(1)
+<span class="clave">    go func() {</span>
+        defer wg.Done()
+<span class="clave">        for i := range trabajos {</span>
+            resultados &lt;- jugar(tipo, semilla, i)
+        }
+    }()
+}
+go func() {                           // 2. repartidor
+    for i := 0; i &lt; n; i++ { trabajos &lt;- i }
+<span class="clave">    close(trabajos)</span>
+}()
+go func() {                           // 3. cierre
+    wg.Wait()
+<span class="clave">    close(resultados)</span>
+}()
+<span class="clave">for c := range resultados { … }       // 4. suma</span></code></pre>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span>Cada combate es independiente: <code>w</code> goroutines los juegan a la vez.</span></li>
+        <li data-paso="2"><span><code>close(trabajos)</code> hace terminar el <code>for range</code> de cada trabajador.</span></li>
+        <li data-paso="3"><span>Cuando todos llaman a <code>Done</code>, se cierra <code>resultados</code> y termina la suma.</span></li>
+        <li data-paso="4"><span>Una sola goroutine suma: no hay dato compartido y <strong>no hace falta Mutex</strong>.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Lo que dice el simulador</h2>
+    <div class="dos-columnas">
+      <table class="tabla">
+        <thead><tr><th>Contra 3…</th><th>Estrategia «auto»</th><th>Solo atacar</th></tr></thead>
+        <tbody>
+          <tr><td>Slimes</td><td class="resultado">100 %</td><td class="resultado">100 %</td></tr>
+          <tr><td>Esqueletos</td><td class="resultado">100 %</td><td class="resultado">100 %</td></tr>
+          <tr><td>Lobos helados</td><td class="resultado">100 %</td><td class="resultado">100 %</td></tr>
+          <tr><td>Gólems</td><td class="resultado">100 %</td><td class="resultado">0 %</td></tr>
+          <tr><td>Espectros</td><td class="resultado">100 %</td><td class="resultado">0 %</td></tr>
+        </tbody>
+      </table>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span>10 000 combates por casilla, semilla 7. Gólems (físico ×0,5) y espectros (inmunes al físico) solo caen con magia.</span></li>
+        <li data-paso="2"><span>100 000 combates contra gólems: ≈ 3,4 s con 1 goroutine y ≈ 1,4 s con 4, en un equipo de 4 núcleos. El tiempo cambia en cada ejecución; el resultado, no.</span></li>
+        <li data-paso="3"><span>Con 1 o con 8 goroutines da exactamente lo mismo: cada combate usa su propia semilla y su propio generador de azar. Lo comprueba una prueba.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Tu turno: predice el código de estado</h2>
+    <p class="nota">El servidor acaba de arrancar: ningún combate todavía. Escribe en el chat qué código responde cada una.</p>
+    <table class="tabla">
+      <thead><tr><th>Solicitud</th><th>Respuesta</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /grupo/3</code></td><td class="resultado" data-paso="1">200 · Morgana</td></tr>
+        <tr><td><code>POST /tienda/compras</code> con <code>{"producto": "uno"}</code></td><td class="resultado" data-paso="1">400 · texto donde va un número</td></tr>
+        <tr><td><code>POST /combate/acciones</code> con <code>{"accion": "atacar", "objetivo": 1}</code></td><td class="resultado" data-paso="1">404 · no hay un combate en curso</td></tr>
+        <tr><td><code>GET /tienda/compras</code></td><td class="resultado" data-paso="1">405 · esa ruta solo acepta POST</td></tr>
+      </tbody>
+    </table>
+    <div class="consigna-pie">
+      <p class="nota">Compruébalo con <code>go run . -web :8080</code> en <code>proyecto-rpg</code>.</p>
+      <button class="temporizador" type="button" data-minutos="4" aria-label="Temporizador de la consigna"></button>
+    </div>
+  </section>
+
+  <!-- ============ BLOQUE 5 · CIERRE ============ -->
+
+  <section class="diapositiva bloque" data-bloque="5">
+    <span class="numero">5</span>
+    <div class="bloque-texto">
+      <h2></h2>
+      <p class="minutos"></p>
+      <p>Repaso para el domingo, Mentimeter de cierre y dudas del trabajo final.</p>
+    </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Repaso: concurrencia</h2>
+    <table class="tabla">
+      <thead><tr><th>Código o situación</th><th>Qué pasa</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td><code>go f()</code></td><td>Lanza <code>f</code> en una goroutine nueva. No existe una palabra <code>goroutine</code></td></tr>
+        <tr data-paso="2"><td>Envío a un canal sin búfer sin nadie que reciba</td><td>La goroutine se pausa; si ninguna puede avanzar, <em>deadlock</em></td></tr>
+        <tr data-paso="3"><td><code>close(ch)</code> y luego <code>v, ok := &lt;-ch</code></td><td>Recibe lo que quedaba; después, valor cero y <code>ok == false</code></td></tr>
+        <tr data-paso="4"><td>Cerrar un canal ya cerrado, o enviar a uno cerrado</td><td><em>Panic</em></td></tr>
+        <tr data-paso="5"><td><code>wg.Add(1)</code> · <code>defer wg.Done()</code> · <code>wg.Wait()</code></td><td>Espera a que terminen todas; la WaitGroup se puede reutilizar y es segura entre goroutines</td></tr>
+        <tr data-paso="6"><td><code>sync.Mutex</code> · <code>sync/atomic</code> · <code>atomic.Value</code></td><td>Una goroutine a la vez · operaciones atómicas sin bloquear · guardar y leer un valor de forma atómica</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Repaso: servicios web</h2>
+    <table class="tabla">
+      <thead><tr><th>Código o concepto</th><th>Qué es</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>GET · POST · PUT · DELETE</td><td>Leer · crear · reemplazar o actualizar · eliminar</td></tr>
+        <tr data-paso="2"><td>200 · 201 · 204 · 400 · 404 · 500</td><td>Bien · creado · sin contenido · solicitud mal formada · no encontrado · error del servidor</td></tr>
+        <tr data-paso="3"><td><code>HandleFunc("GET /grupo/{n}", h)</code> · <code>r.PathValue("n")</code></td><td>Ruta con método y comodín (Go 1.22+). Sin método, atiende todos. Antes se usaba <code>gorilla/mux</code>, que sigue siendo común</td></tr>
+        <tr data-paso="4"><td><code>r.URL.Query().Get("enemigo")</code></td><td>Parámetro de la URL: <code>/combate?enemigo=golem</code></td></tr>
+        <tr data-paso="5"><td><code>json.Marshal</code> · <code>json.Unmarshal</code></td><td>Struct o map → JSON · JSON → struct. <code>Unmarshal</code> devuelve error si un tipo no coincide. Las etiquetas son opcionales</td></tr>
+        <tr data-paso="6"><td><code>httptest.NewRecorder</code> · <code>httptest.NewServer</code> + <code>http.Get</code></td><td>Probar un handler directo · probar contra un servidor de prueba</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Mentimeter de cierre</h2>
+    <p>Mismo enlace del chat. Anónimo, tres minutos.</p>
+    <ol>
+      <li>Sin Mutex, 500 compras de 15 monedas desde 10 000. ¿Cuántas monedas quedan?</li>
+      <li>Un campo <code>vida int</code>, en minúscula, con la etiqueta <code>`json:"vida"`</code>. ¿Aparece en el JSON?</li>
+      <li>¿Qué código responde <code>GET /grupo/9</code> en el RPG?</li>
+      <li>En una palabra: ¿qué te llevas del curso?</li>
+    </ol>
+    <ul class="ideas compactas" data-paso="1">
+      <li><span>Lo resolvemos juntos y lo comparamos con el Mentimeter del inicio: ¿cuánto puede quedar en la cuenta de los dos cajeros?</span></li>
+    </ul>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Checklist de tu trabajo final</h2>
+    <ul class="ideas">
+      <li><span>Al menos 8 servicios distintos que reciben y responden JSON, con los códigos de estado correctos.</span></li>
+      <li><span>Estado compartido protegido (Mutex o canales) y una demostración con solicitudes simultáneas, como <code>TestComprasSimultaneas</code>.</span></li>
+      <li><span>Pruebas unitarias, de servicios (<code>httptest</code>) y escenarios de aceptación, con errores encontrados y cómo los corregiste.</span></li>
+      <li><span>Diagrama de clases, informe y video con presentación, demostración y conclusión.</span></li>
+    </ul>
+    <p class="nota">Vence el domingo 13 de diciembre. Guía completa y rúbrica: <a href="../ver.html?f=entregas/ecd.md">Evaluación en Contacto con el Docente</a>. El RPG es un ejemplo para leer: tu proyecto sigue siendo tu propio sistema. ¿Dudas? Este es el momento.</p>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Gracias por este curso</h2>
+    <ul class="cierre-lista">
+      <li><span class="que">Domingo 13 dic</span><span>Aprendizaje Práctico de la semana 7 (los dos cuestionarios) y Evaluación en Contacto con el Docente.</span></li>
+      <li><span class="que">Si ves la grabación</span><span>En <code>proyecto-rpg</code>, agrega <code>POST /posada</code> (cobra 20 monedas y recupera al grupo; ¿qué código si no alcanza?) con su prueba en <code>httptest</code>. Más práctica: <code>ejemplos/predice</code>. Luego comenta el Mutex de <code>comprar</code>, ejecuta varias veces <code>go test -count=1 -run Simultaneas ./servidor</code> y explica por qué cambian los números.</span></li>
+      <li><span class="que">Lo que te llevas</span><span>Un sistema propio en Go que creció de funciones a servicios web concurrentes.</span></li>
+    </ul>
+  </section>
+
+</main>
+<script src="../assets/secuencia.js"></script>
+<script src="../assets/presentacion.js"></script>
+<script src="anim-waitgroup.js"></script>
+<script src="anim-canales.js"></script>
+<script src="anim-carrera.js"></script>
+<script src="anim-enrutador.js"></script>
+<script src="anim-json.js"></script>
+</body>
+</html>

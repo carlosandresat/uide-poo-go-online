@@ -1,7 +1,9 @@
-// RPG por turnos: proyecto de ejemplo del curso, con lo visto hasta la semana 6.
+// RPG por turnos: proyecto de ejemplo del curso, con lo visto hasta la semana 7.
 //
 // Ejecutar desde esta carpeta:   go run .
 // Misma partida cada vez:        go run . -semilla 42
+// Como servicio web (semana 7):  go run . -web :8080
+// Simular combates (semana 7):   go run . -simular golem -n 10000
 //
 // Cada comentario «Semana N» señala el concepto que ilustra esa parte.
 package main
@@ -15,26 +17,43 @@ import (
 	"os"
 	"time"
 
-	"rpg/elemento"
-	"rpg/equipo"
 	"rpg/grupo"
-	"rpg/objeto"
-	"rpg/personaje"
+	"rpg/partida"
 	"rpg/tienda"
 )
 
-const monedasIniciales = 100 // semana 1: constante
-
 func main() {
 	semilla := flag.Uint64("semilla", 0, "semilla del azar (0 = una distinta cada vez)")
+	web := flag.String("web", "", "inicia el servicio web en esa dirección, por ejemplo :8080")
+	simular := flag.String("simular", "", "simula combates contra tres enemigos: slime, esqueleto, golem, espectro o lobo")
+	estrategia := flag.String("estrategia", "auto", "estrategia del simulador: auto o atacar")
+	n := flag.Int("n", 1000, "cuántos combates simular")
+	trabajadores := flag.Int("trabajadores", 0, "goroutines del simulador (0 = una por núcleo)")
 	flag.Parse()
 	if *semilla == 0 {
 		*semilla = uint64(time.Now().UnixNano())
 	}
+
+	// Semana 7: el mismo juego, tres formas de usarlo.
+	if *web != "" {
+		if err := servirWeb(*web, *semilla); err != nil {
+			fmt.Println("Error del servidor:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if *simular != "" {
+		if err := simularCombates(*simular, *estrategia, *n, *trabajadores, *semilla); err != nil {
+			fmt.Println("Error:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	rng := rand.New(rand.NewPCG(*semilla, 0))
 
 	// Semana 5: si algo falla al crear el mundo, no tiene sentido seguir.
-	g, err := crearGrupo()
+	g, err := partida.NuevoGrupo(partida.MonedasIniciales)
 	if err != nil {
 		fmt.Println("Error al crear el grupo:", err)
 		os.Exit(1)
@@ -81,51 +100,6 @@ func main() {
 			fmt.Println("Error:", err)
 		}
 	}
-}
-
-// crearGrupo arma el party inicial: un personaje de cada clase.
-// Semana 2: función auxiliar que devuelve (valor, error) y propaga errores.
-func crearGrupo() (*grupo.Grupo, error) {
-	espada, err := equipo.NewArma("Espada corta", equipo.Espada, 4, 0, elemento.Fisico, 30)
-	if err != nil {
-		return nil, err
-	}
-	baculo, err := equipo.NewArma("Báculo de roble", equipo.Baculo, 1, 3, elemento.Fisico, 30)
-	if err != nil {
-		return nil, err
-	}
-	vara, err := equipo.NewArma("Vara de aprendiz", equipo.Vara, 1, 3, elemento.Fisico, 30)
-	if err != nil {
-		return nil, err
-	}
-
-	// Semana 6: un solo constructor para las tres clases. El segundo argumento
-	// es de tipo interfaz (personaje.Clase) y recibe tres tipos distintos.
-	guerrero, err := personaje.New("Aldric", personaje.Guerrero{}, espada)
-	if err != nil {
-		return nil, err
-	}
-	blanco, err := personaje.New("Lumen", personaje.MagoBlanco{}, baculo)
-	if err != nil {
-		return nil, err
-	}
-	negro, err := personaje.New("Morgana", personaje.MagoNegro{}, vara)
-	if err != nil {
-		return nil, err
-	}
-	// Semana 2: llamada a una función variádica con tres argumentos.
-	g, err := grupo.New(monedasIniciales, guerrero, blanco, negro)
-	if err != nil {
-		return nil, err
-	}
-	// El grupo empieza con dos pociones.
-	pocion, err := objeto.NewPocion("Poción", 40, 0, 15)
-	if err != nil {
-		return nil, err
-	}
-	g.AgregarObjeto(pocion)
-	g.AgregarObjeto(pocion)
-	return g, nil
 }
 
 // mostrarGrupo imprime el estado de cada personaje.
