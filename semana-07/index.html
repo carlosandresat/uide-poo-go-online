@@ -9,6 +9,13 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400;600&family=Overpass:wght@400;600;700;800;900&display=swap">
   <link rel="stylesheet" href="../assets/presentacion.css">
   <script src="../assets/tema.js"></script>
+  <style>
+    /* Referencia a los ejemplos atómicos: abajo a la izquierda, sin ocupar espacio de la diapositiva */
+    .ejemplos-ref { position: absolute; left: calc(var(--u) * 9); bottom: calc(var(--u) * 2.4); margin: 0;
+      font-family: var(--f-codigo); font-size: calc(var(--u) * 2); color: var(--tinta-suave); }
+    .ejemplos-ref::before { content: "▶ ejemplos/atomicos/ "; font-weight: 700; color: var(--acento); }
+    .lectura .ejemplos-ref { position: static; font-size: 0.8rem; }
+  </style>
 </head>
 <body data-curso="poo-go" data-formato="guiada" data-bloque2="Concurrencia: teoría y código" data-bloque3="Servicios web: teoría y código" data-bloque4="El RPG como servicio web">
 <div class="barra-lectura">
@@ -59,18 +66,20 @@
     <div class="dos-columnas">
       <div>
         <ol>
-          <li>En Java o Python, ¿has usado hilos (<code>Thread</code>, <code>threading</code>)?</li>
+          <li>Solo en casa: lavar ropa (1 h en la lavadora) y cocinar (1 h). ¿Cuánto tardas en tener las dos listas?</li>
           <li>Dos cajeros descuentan $10 de la misma cuenta de $100 <strong>al mismo tiempo</strong>. ¿Cuánto puede quedar?</li>
-          <li>¿Qué códigos de estado HTTP conoces? Escribe los que recuerdes.</li>
-          <li>Cuando abres una página en el navegador, ¿qué método HTTP crees que usa?</li>
+          <li>Tres tareas lanzadas a la vez imprimen A, B y C. ¿En qué orden salen?</li>
+          <li>En la ventanilla de la cocina caben 2 platos y ya hay 2. ¿Qué hace el mesero con el tercero?</li>
         </ol>
-        <p class="nota">No hay respuestas malas: es para saber desde dónde partimos.</p>
+        <p class="nota">Es intuición, sin código: no hay respuestas malas.</p>
       </div>
       <div>
         <h3>Lo retomamos hoy</h3>
         <ul class="ideas compactas">
-          <li data-paso="1"><span>La pregunta 2 es una <strong>condición de carrera</strong>. La vemos paso a paso en el bloque 2 y la provocamos a propósito en el RPG.</span></li>
-          <li data-paso="2"><span>Las preguntas 3 y 4 son el idioma de los <strong>servicios web</strong>, el tema del bloque 3.</span></li>
+          <li data-paso="1"><span>1 · Cocinas mientras lava: <strong>concurrencia</strong>, con una sola persona.</span></li>
+          <li data-paso="2"><span>2 · Una <strong>condición de carrera</strong>: la provocamos en el RPG.</span></li>
+          <li data-paso="3"><span>3 · Las goroutines <strong>no tienen orden fijo</strong>.</span></li>
+          <li data-paso="4"><span>4 · Un <strong>canal con búfer</strong> lleno: el que envía espera.</span></li>
         </ul>
       </div>
     </div>
@@ -89,8 +98,16 @@
     <div class="bloque-texto">
       <h2></h2>
       <p class="minutos"></p>
-      <p>Goroutines, WaitGroup, canales y condiciones de carrera. Cada idea, con su código.</p>
+      <p>Goroutines, WaitGroup, canales y condiciones de carrera. Cada idea, con su código. Los ejemplos atómicos están en <code>semana-07/ejemplos/atomicos</code> (su README dice el orden).</p>
     </div>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Concurrencia no es lo mismo que paralelismo</h2>
+    <figure id="anim-paralelismo">
+      <figcaption class="solo-lector">Tres tareas que calculan, esperan la red y vuelven a calcular. Una tras otra en un núcleo tardan 18 unidades. Concurrentes en un núcleo tardan 10, porque mientras una espera, el núcleo avanza otra. En paralelo, en tres núcleos, tardan 6. Si solo hay cálculo, alternar en un núcleo no acelera (9 unidades) y el paralelismo sí (3). <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span></figcaption>
+    </figure>
+    <p class="ejemplos-ref">c14-concurrencia-vs-paralelismo</p>
   </section>
 
   <section class="diapositiva">
@@ -126,6 +143,7 @@ func main() {
         <li data-paso="4"><span>Si una goroutine se bloquea (canal, candado, red), solo ella se pausa.</span></li>
       </ul>
     </div>
+    <p class="ejemplos-ref">c01-orden-al-azar · c02-main-no-espera · c13-bloqueo-no-detiene · c17-variable-del-bucle</p>
   </section>
 
   <section class="diapositiva">
@@ -163,7 +181,7 @@ func main() {
         <text x="500" y="368" text-anchor="middle" style="fill:var(--tinta);font-size:21px;font-weight:700">100 000 goroutines ocuparon 0,8 GB de pila. 100 000 hilos de 1 MB reservarían ~100 GB.</text>
       </svg>
     </figure>
-    <p class="nota">Medido con <code>runtime.MemStats</code> en un equipo de 4 núcleos con Go 1.25. Por eso las goroutines escalan: se pueden crear muchas más que hilos.</p>
+    <p class="nota">Medido con <code>runtime.MemStats</code> (ejemplo <code>c15-goroutines-baratas</code>) en 4 núcleos con Go 1.25. Por eso las goroutines escalan.</p>
   </section>
 
   <section class="diapositiva">
@@ -171,6 +189,7 @@ func main() {
     <figure id="anim-waitgroup">
       <figcaption class="solo-lector">Línea de tiempo de main y tres goroutines. Sin WaitGroup, main termina y el programa corta las goroutines. Con WaitGroup: Add(1) antes de cada go, Wait bloquea a main y cada Done baja el contador; cuando llega a cero, main continúa. La misma WaitGroup sirve para una segunda ronda. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span><span data-paso="8"></span></figcaption>
     </figure>
+    <p class="ejemplos-ref">c02-main-no-espera · c03-waitgroup</p>
   </section>
 
   <section class="diapositiva">
@@ -192,6 +211,7 @@ fmt.Println("listas las tres")</code></pre>
         <li data-paso="3"><span>La WaitGroup es segura entre goroutines y se puede reutilizar para otra ronda. Pruébalo: <code>ejemplos/goroutines</code>.</span></li>
       </ul>
     </div>
+    <p class="ejemplos-ref">c03-waitgroup</p>
   </section>
 
   <section class="diapositiva">
@@ -216,6 +236,7 @@ v, ok := &lt;-bu // cerrado y vacío:
         <li data-paso="4"><span>Los valores salen en el orden en que entraron.</span></li>
       </ul>
     </div>
+    <p class="ejemplos-ref">c04-canal-sin-bufer · c05-canal-con-bufer · c06-range-y-close · c18-select-con-limite</p>
   </section>
 
   <section class="diapositiva">
@@ -223,6 +244,7 @@ v, ok := &lt;-bu // cerrado y vacío:
     <figure id="anim-canales">
       <figcaption class="solo-lector">Sin búfer, el envío espera a que alguien reciba. Con búfer de 2, el emisor envía dos valores sin esperar y se bloquea en el tercero hasta que main recibe el primero. Al cerrar, main recibe lo que quedaba y luego el valor cero con ok falso. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span><span data-paso="8"></span></figcaption>
     </figure>
+    <p class="ejemplos-ref">c04-canal-sin-bufer · c05-canal-con-bufer · c07-deadlock</p>
   </section>
 
   <section class="diapositiva pregunta">
@@ -258,6 +280,7 @@ fmt.Println(len(ch))</code></pre>
       </tbody>
     </table>
     <p data-paso="6">Imprime <mark>xy0</mark>. Cerrar no borra lo que había. Lo que sí produce <em>panic</em> es enviar a un canal cerrado o cerrarlo dos veces.</p>
+    <p class="ejemplos-ref">c06-range-y-close · c08-panic-canal-cerrado</p>
   </section>
 
   <section class="diapositiva">
@@ -265,6 +288,7 @@ fmt.Println(len(ch))</code></pre>
     <figure id="anim-carrera">
       <figcaption class="solo-lector">Dos goroutines ejecutan visitas++ sobre el mismo valor. Sin protección, ambas leen 5 y escriben 6. Con un Mutex, B espera, lee 6 y escribe 7. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span><span data-paso="8"></span><span data-paso="9"></span><span data-paso="10"></span><span data-paso="11"></span><span data-paso="12"></span><span data-paso="13"></span><span data-paso="14"></span><span data-paso="15"></span></figcaption>
     </figure>
+    <p class="ejemplos-ref">c09-carrera</p>
   </section>
 
   <section class="diapositiva">
@@ -298,9 +322,10 @@ for s := range sumas {
       </div>
     </div>
     <table class="tabla" data-paso="1">
-      <thead><tr><th>1000 goroutines suman 1 a <code>visitas</code></th><th>sin protección</th><th>Mutex</th><th>atomic</th><th>canal</th></tr></thead>
-      <tbody><tr><td>Resultado (<code>ejemplos/carrera</code>, tres ejecuciones)</td><td class="resultado">980, 973, 971</td><td class="resultado">1000</td><td class="resultado">1000</td><td class="resultado">1000</td></tr></tbody>
+      <thead><tr><th>100 goroutines suman 1000 veces cada una</th><th>sin protección</th><th>Mutex</th><th>atomic</th><th>canal</th></tr></thead>
+      <tbody><tr><td>Resultado en tres ejecuciones (esperado: 100000)</td><td class="resultado">95150 · 78624 · 83961</td><td class="resultado">100000</td><td class="resultado">100000</td><td class="resultado">100000</td></tr></tbody>
     </table>
+    <p class="ejemplos-ref">c09-carrera · c10-mutex · c11-atomic · c12-canal-como-dueno · c16-atomic-value</p>
   </section>
 
   <!-- ============ BLOQUE 3 · SERVICIOS WEB ============ -->
@@ -342,6 +367,7 @@ Content-Type: application/json
         </ul>
       </div>
     </div>
+    <p class="ejemplos-ref">w01-servidor-minimo</p>
   </section>
 
   <section class="diapositiva">
@@ -390,6 +416,7 @@ func main() {
         <li data-paso="4"><span>Primero <code>WriteHeader</code>, después el cuerpo; al revés, el código queda en 200.</span></li>
       </ul>
     </div>
+    <p class="ejemplos-ref">w01-servidor-minimo · w04-codigos-y-orden</p>
   </section>
 
   <section class="diapositiva">
@@ -397,6 +424,7 @@ func main() {
     <figure id="anim-enrutador">
       <figcaption class="solo-lector">Las solicitudes se comparan con los patrones del RPG. GET /grupo/2 llega a verPersonaje y r.PathValue("n") vale "2": 200. GET /grupo/7 llega al mismo handler, que responde 404. POST /tienda/compras: 201. DELETE /tienda: la ruta existe solo con GET y el enrutador responde 405. GET /posada no coincide con nada: 404. POST /combate?enemigo=golem: Query().Get("enemigo") vale "golem": 201. Un patrón sin método atiende todos los métodos. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span></figcaption>
     </figure>
+    <p class="ejemplos-ref">w02-rutas-metodo-comodin · w03-parametros-url · w11-handler-sin-metodo</p>
   </section>
 
   <section class="diapositiva">
@@ -411,6 +439,7 @@ func main() {
       </ol>
       <figcaption>Una compra en el RPG: el servidor lanza una goroutine por solicitud, el handler decodifica el JSON, compra con el Mutex tomado y responde 201 con el resultado en JSON. Si llegan dos compras a la vez, hay dos goroutines tocando el mismo grupo: por eso el Mutex.</figcaption>
     </figure>
+    <p class="ejemplos-ref">w10-goroutine-por-solicitud</p>
   </section>
 
   <section class="diapositiva">
@@ -430,6 +459,7 @@ json.NewEncoder(w).Encode(respuesta)</code></pre>
         <li data-paso="3"><span><code>Unmarshal</code> necesita un puntero (<code>&amp;p</code>) para llenar la variable, y devuelve un error si el JSON está mal o si un tipo no coincide.</span></li>
       </ul>
     </div>
+    <p class="ejemplos-ref">w05-json-etiquetas · w06-json-unmarshal · w07-decoder-encoder · w12-json-maps-y-slices</p>
   </section>
 
   <section class="diapositiva">
@@ -437,6 +467,7 @@ json.NewEncoder(w).Encode(respuesta)</code></pre>
     <figure id="anim-json">
       <figcaption class="solo-lector">json.Marshal de un Personaje: la etiqueta json:"nombre" elige la clave; sin etiqueta, la clave es el nombre del campo (Clase); con omitempty, un campo vacío no aparece; mp, en minúscula, no viaja. json.Unmarshal: una clave desconocida se ignora sin error, las mayúsculas no importan al leer y texto donde va un int produce un error. <span data-paso="1"></span><span data-paso="2"></span><span data-paso="3"></span><span data-paso="4"></span><span data-paso="5"></span><span data-paso="6"></span><span data-paso="7"></span></figcaption>
     </figure>
+    <p class="ejemplos-ref">w05-json-etiquetas · w06-json-unmarshal</p>
   </section>
 
   <section class="diapositiva">
@@ -464,6 +495,7 @@ if err != nil {
       </div>
     </div>
     <p class="nota" data-paso="1">Las dos van en un archivo <code>_test.go</code>, en funciones <code>TestXxx(t *testing.T)</code>, y se ejecutan con <code>go test</code>.</p>
+    <p class="ejemplos-ref">w08-prueba-recorder · w09-prueba-servidor</p>
   </section>
 
   <!-- ============ BLOQUE 4 · EL RPG ============ -->
@@ -768,16 +800,32 @@ go func() {                           // 3. cierre
 
   <section class="diapositiva">
     <h2>Mentimeter de cierre</h2>
-    <p>Mismo enlace del chat. Anónimo, tres minutos.</p>
+    <p>Mismo enlace del chat. Anónimo, tres minutos. Ya no es intuición: piensa con lo que vimos hoy.</p>
     <ol>
-      <li>Sin Mutex, 500 compras de 15 monedas desde 10 000. ¿Cuántas monedas quedan?</li>
-      <li>Un campo <code>vida int</code>, en minúscula, con la etiqueta <code>`json:"vida"`</code>. ¿Aparece en el JSON?</li>
-      <li>¿Qué código responde <code>GET /grupo/9</code> en el RPG?</li>
+      <li>Un equipo de 4 núcleos ejecuta 1000 goroutines que solo calculan. ¿Cuántas avanzan exactamente al mismo tiempo?</li>
+      <li>El simulador del RPG cuenta victorias desde muchas goroutines y no usa Mutex. ¿Por qué no tiene condición de carrera?</li>
+      <li>Quitas el Mutex solo de <code>verGrupo</code>, que únicamente lee. ¿Sigue habiendo riesgo?</li>
       <li>En una palabra: ¿qué te llevas del curso?</li>
     </ol>
     <ul class="ideas compactas" data-paso="1">
-      <li><span>Lo resolvemos juntos y lo comparamos con el Mentimeter del inicio: ¿cuánto puede quedar en la cuenta de los dos cajeros?</span></li>
+      <li><span>Lo resolvemos juntos y volvemos a los cajeros del inicio: ¿qué haría falta para que siempre quede $80?</span></li>
     </ul>
+  </section>
+
+  <section class="diapositiva">
+    <h2>Errores frecuentes del Aprendizaje Autónomo 2</h2>
+    <table class="tabla" style="font-size: calc(var(--u) * 2.55)">
+      <thead><tr><th>Error</th><th>Estudiantes</th><th>Cómo se corrige en el trabajo final</th></tr></thead>
+      <tbody>
+        <tr data-paso="1"><td>Funciones exportadas sin comentario de documentación</td><td class="resultado">19</td><td>Un comentario que empiece con el nombre: <code>// Comprar cobra al grupo y…</code></td></tr>
+        <tr data-paso="2"><td>Decisiones de diseño sin justificar, sobre todo el receptor de valor o puntero</td><td class="resultado">13</td><td>En el README: por qué cada receptor, y por qué slice o map, con tu código</td></tr>
+        <tr data-paso="3"><td>Interfaz con una sola implementación, sin interfaz o que el programa no usa</td><td class="resultado">8</td><td>Dos o más tipos que la cumplan, usados a través de la interfaz</td></tr>
+        <tr data-paso="4"><td>Colecciones en variables globales con funciones sueltas</td><td class="resultado">7</td><td>Un struct que las administre, con métodos (como <code>Juego</code> en el RPG)</td></tr>
+        <tr data-paso="5"><td>Errores de constructores y registros descartados con <code>_</code></td><td class="resultado">5</td><td>Revisar el <code>err</code>: si la validación falla, no registrar un <code>nil</code></td></tr>
+        <tr data-paso="6"><td>El repositorio no compila o no es un proyecto de Go</td><td class="resultado">5</td><td>Antes de entregar: <code>go build ./...</code> y <code>go vet ./...</code> desde la raíz</td></tr>
+      </tbody>
+    </table>
+    <p class="nota">De 32 entregas. Sin nombres: cada uno recibe su detalle en la plataforma. El trabajo final parte del mismo repositorio, así que conviene corregirlos ahí.</p>
   </section>
 
   <section class="diapositiva">
@@ -795,7 +843,7 @@ go func() {                           // 3. cierre
     <h2>Gracias por este curso</h2>
     <ul class="cierre-lista">
       <li><span class="que">Domingo 13 dic</span><span>Aprendizaje Práctico de la semana 7 (los dos cuestionarios) y Evaluación en Contacto con el Docente.</span></li>
-      <li><span class="que">Si ves la grabación</span><span>En <code>proyecto-rpg</code>, agrega <code>POST /posada</code> (cobra 20 monedas y recupera al grupo; ¿qué código si no alcanza?) con su prueba en <code>httptest</code>. Más práctica: <code>ejemplos/predice</code>. Luego comenta el Mutex de <code>comprar</code>, ejecuta varias veces <code>go test -count=1 -run Simultaneas ./servidor</code> y explica por qué cambian los números.</span></li>
+      <li><span class="que">Si ves la grabación</span><span>En <code>proyecto-rpg</code>, agrega <code>POST /posada</code> (cobra 20 monedas y recupera al grupo; ¿qué código si no alcanza?) con su prueba en <code>httptest</code>. Más práctica: los ejemplos atómicos que no alcanzamos a ver (<code>ejemplos/atomicos</code>). Luego comenta el Mutex de <code>comprar</code>, ejecuta varias veces <code>go test -count=1 -run Simultaneas ./servidor</code> y explica por qué cambian los números.</span></li>
       <li><span class="que">Lo que te llevas</span><span>Un sistema propio en Go que creció de funciones a servicios web concurrentes.</span></li>
     </ul>
   </section>
@@ -803,6 +851,7 @@ go func() {                           // 3. cierre
 </main>
 <script src="../assets/secuencia.js"></script>
 <script src="../assets/presentacion.js"></script>
+<script src="anim-paralelismo.js"></script>
 <script src="anim-waitgroup.js"></script>
 <script src="anim-canales.js"></script>
 <script src="anim-carrera.js"></script>
