@@ -17,7 +17,7 @@
     .lectura .ejemplos-ref { position: static; font-size: 0.8rem; }
   </style>
 </head>
-<body data-curso="poo-go" data-formato="guiada" data-bloque2="Concurrencia: teoría y código" data-bloque3="Servicios web: teoría y código" data-bloque4="El RPG como servicio web">
+<body data-curso="poo-go" data-formato="guiada" data-bloque2="Concurrencia: teoría y código" data-bloque3="Servicios web: teoría y código" data-bloque4="La pollería: un trabajo final mínimo">
 <div class="barra-lectura">
   <a href="../index.html">Volver al curso</a>
   <button type="button" class="boton" data-alternar-tema>Modo oscuro</button>
@@ -33,7 +33,7 @@
     <div class="portada-texto">
       <p class="curso">Programación Orientada a Objetos (Go)</p>
       <h1>Concurrencia y servicios web</h1>
-      <p class="objetivo">Entender, con código, cómo se coordinan las goroutines, cómo se protege un dato compartido y cómo se construye y se prueba un servicio web con JSON. Después lo vemos funcionando en el RPG del curso.</p>
+      <p class="objetivo">Entender, con código, cómo se coordinan las goroutines, cómo se protege un dato compartido y cómo se construye y se prueba un servicio web con JSON. Después lo vemos funcionando en una pollería: un trabajo final mínimo y completo.</p>
       <p class="fecha">Lunes 7 de diciembre · 19:00 · última sesión</p>
       <div class="recorrido-completo"></div>
     </div>
@@ -45,7 +45,7 @@
       <li data-bloque="1">Mentimeter de inicio (no hace falta haber leído nada) y pista para el Aprendizaje Práctico.</li>
       <li data-bloque="2">Concurrencia: goroutines, WaitGroup, canales y condiciones de carrera, cada idea con su código.</li>
       <li data-bloque="3">Servicios web: HTTP, el enrutador, JSON y pruebas con <code>httptest</code>.</li>
-      <li data-bloque="4">El RPG del curso convertido en servicio web: lo leemos, lo ejecutamos y lo rompemos a propósito.</li>
+      <li data-bloque="4">Una pollería con turnos de pedidos: un trabajo final mínimo y completo. Lo leemos, lo ejecutamos y lo rompemos a propósito.</li>
       <li data-bloque="5">Repaso, Mentimeter de cierre y dudas del trabajo final.</li>
     </ol>
   </section>
@@ -77,7 +77,7 @@
         <h3>Lo retomamos hoy</h3>
         <ul class="ideas compactas">
           <li data-paso="1"><span>1 · Cocinas mientras lava: <strong>concurrencia</strong>, con una sola persona.</span></li>
-          <li data-paso="2"><span>2 · Una <strong>condición de carrera</strong>: la provocamos en el RPG.</span></li>
+          <li data-paso="2"><span>2 · Una <strong>condición de carrera</strong>: la provocamos en la pollería.</span></li>
           <li data-paso="3"><span>3 · Las goroutines <strong>no tienen orden fijo</strong>.</span></li>
           <li data-paso="4"><span>4 · Un <strong>canal con búfer</strong> lleno: el que envía espera.</span></li>
         </ul>
@@ -429,15 +429,15 @@ func main() {
 
   <section class="diapositiva">
     <h2>Cada solicitud, su propia goroutine</h2>
-    <figure class="secuencia" data-actores="Cliente, Servidor, Handler, Juego" data-paso-inicio="1" data-espacio="66">
+    <figure class="secuencia" data-actores="Cliente, Servidor, Handler, Local" data-paso-inicio="1" data-espacio="66">
       <ol>
-        <li data-de="Cliente" data-a="Servidor">POST /tienda/compras {JSON}</li>
-        <li data-de="Servidor" data-a="Handler" data-nota="cada solicitud, su propia goroutine">patrón «POST /tienda/compras»</li>
+        <li data-de="Cliente" data-a="Servidor">POST /pedidos {JSON}</li>
+        <li data-de="Servidor" data-a="Handler" data-nota="cada solicitud, su propia goroutine">patrón «POST /pedidos»</li>
         <li data-de="Handler" data-a="Handler" data-nota="json.Decoder">JSON → struct</li>
-        <li data-de="Handler" data-a="Juego">mu.Lock() · compra · mu.Unlock()</li>
+        <li data-de="Handler" data-a="Local">mu.Lock() · turno · mu.Unlock()</li>
         <li data-de="Handler" data-a="Cliente" data-tipo="respuesta">201 Created {JSON}</li>
       </ol>
-      <figcaption>Una compra en el RPG: el servidor lanza una goroutine por solicitud, el handler decodifica el JSON, compra con el Mutex tomado y responde 201 con el resultado en JSON. Si llegan dos compras a la vez, hay dos goroutines tocando el mismo grupo: por eso el Mutex.</figcaption>
+      <figcaption>Un pedido en la pollería: el servidor lanza una goroutine por solicitud, el handler decodifica el JSON, el local asigna el turno con el Mutex tomado y responde 201 con el pedido en JSON. Si llegan dos pedidos a la vez, hay dos goroutines tocando los mismos turnos: por eso el Mutex.</figcaption>
     </figure>
     <p class="ejemplos-ref">w10-goroutine-por-solicitud</p>
   </section>
@@ -498,90 +498,89 @@ if err != nil {
     <p class="ejemplos-ref">w08-prueba-recorder · w09-prueba-servidor</p>
   </section>
 
-  <!-- ============ BLOQUE 4 · EL RPG ============ -->
+  <!-- ============ BLOQUE 4 · LA POLLERÍA ============ -->
 
   <section class="diapositiva bloque" data-bloque="4">
     <span class="numero">4</span>
     <div class="bloque-texto">
       <h2></h2>
       <p class="minutos"></p>
-      <p>Abre <a href="../ver.html?f=proyecto-rpg/README.md">el proyecto RPG</a> en GitHub o en tu editor: todo lo de hoy, funcionando en un mismo sistema.</p>
+      <p>Abre <a href="../ver.html?f=proyecto-pollos/README.md">el proyecto de la pollería</a> (<code>proyecto-pollos</code>): un trabajo final mínimo y completo, con todo lo de hoy.</p>
     </div>
   </section>
 
   <section class="diapositiva">
-    <h2>El mismo juego, tres programas</h2>
+    <h2>Una pollería en cuatro paquetes</h2>
     <figure>
-      <svg viewBox="0 0 1000 360" role="img" aria-label="Las reglas del juego (paquetes grupo, tienda y combate) no cambian. Las usan tres programas: la consola, el servidor web y el simulador." style="width:100%;height:auto;max-height:calc(var(--u) * 52);display:block;font-family:var(--f-texto)">
-        <rect x="300" y="230" width="400" height="110" rx="10" style="fill:var(--caja-diagrama)"/>
-        <text x="500" y="275" text-anchor="middle" style="fill:var(--texto-caja-diagrama);font-size:22px;font-weight:800">Reglas (semanas 1–6, sin cambios)</text>
-        <text x="500" y="310" text-anchor="middle" style="fill:var(--texto-caja-diagrama);font-family:var(--f-codigo);font-size:19px">grupo · tienda · combate · personaje</text>
+      <svg viewBox="0 0 1000 330" role="img" aria-label="Cuatro paquetes: api recibe las solicitudes y llama a local, que guarda los pedidos con un Mutex; pedido tiene las reglas de cada pedido; menu tiene la interfaz Producto con Pollo, Bebida y Extra." style="width:100%;height:auto;max-height:calc(var(--u) * 50);display:block;font-family:var(--f-texto)">
         <g style="fill:var(--superficie);stroke:var(--regla);stroke-width:2.5">
-          <rect x="20" y="20" width="290" height="130" rx="10"/><rect x="355" y="20" width="290" height="130" rx="10"/><rect x="690" y="20" width="290" height="130" rx="10"/>
+          <rect x="20" y="40" width="220" height="150" rx="10"/><rect x="270" y="40" width="220" height="150" rx="10"/><rect x="520" y="40" width="220" height="150" rx="10"/><rect x="770" y="40" width="210" height="150" rx="10"/>
         </g>
-        <g style="fill:var(--tinta);font-size:21px;font-weight:800" text-anchor="middle">
-          <text x="165" y="58">Consola</text><text x="500" y="58">Servidor web</text><text x="835" y="58">Simulador</text>
+        <g style="fill:var(--tinta);font-family:var(--f-codigo);font-size:24px;font-weight:700" text-anchor="middle">
+          <text x="130" y="80">api</text><text x="380" y="80">local</text><text x="630" y="80">pedido</text><text x="875" y="80">menu</text>
         </g>
-        <g style="fill:var(--tinta);font-family:var(--f-codigo);font-size:17px" text-anchor="middle">
-          <text x="165" y="92">go run .</text><text x="500" y="92">go run . -web :8080</text><text x="835" y="92">go run . -simular golem</text>
+        <g style="fill:var(--tinta);font-size:17px" text-anchor="middle">
+          <text x="130" y="115">9 servicios, JSON</text><text x="130" y="142">errores → códigos</text>
+          <text x="380" y="115">pedidos del día</text><text x="380" y="142">turnos 00–99</text><text x="380" y="169" style="font-weight:800">sync.Mutex</text>
+          <text x="630" y="115">productos y estado</text><text x="630" y="142">reglas que validan</text>
+          <text x="875" y="115">interfaz Producto</text><text x="875" y="142">Pollo · Bebida · Extra</text>
         </g>
-        <g style="fill:var(--tinta-suave);font-size:17px" text-anchor="middle">
-          <text x="165" y="126">menús y teclado</text><text x="500" y="126">HTTP, JSON y un Mutex</text><text x="835" y="126">goroutines y canales</text>
-        </g>
-        <g style="stroke:var(--tinta);stroke-width:3">
-          <line x1="165" y1="152" x2="380" y2="226"/><line x1="500" y1="152" x2="500" y2="226"/><line x1="835" y1="152" x2="620" y2="226"/>
-        </g>
+        <g style="stroke:var(--tinta);stroke-width:3"><line x1="242" y1="115" x2="266" y2="115"/><line x1="492" y1="115" x2="516" y2="115"/><line x1="742" y1="115" x2="766" y2="115"/></g>
+        <g style="fill:var(--tinta)"><polygon points="262,108 270,115 262,122"/><polygon points="512,108 520,115 512,122"/><polygon points="762,108 770,115 762,122"/></g>
+        <rect x="20" y="220" width="960" height="90" rx="10" style="fill:var(--caja-diagrama)"/>
+        <text x="500" y="257" text-anchor="middle" style="fill:var(--texto-caja-diagrama);font-size:20px;font-weight:800">Unidad 1 paquetes e iota · Unidad 2 maps, slices y structs</text>
+        <text x="500" y="290" text-anchor="middle" style="fill:var(--texto-caja-diagrama);font-size:20px;font-weight:800">Unidad 3 encapsulación, errores e interfaz · Unidad 4 Mutex, servicios y pruebas</text>
       </svg>
     </figure>
-    <p class="nota">Desde la semana 2, las reglas no leen el teclado ni imprimen: devuelven valores y errores. Por eso convertir el juego en un servicio fue agregar un paquete, <code>servidor</code>, sin reescribir nada.</p>
+    <p class="nota">Unas 1000 líneas, con pruebas. Las cuatro unidades se ven en el código: es lo que pide el criterio «Desarrollo de tema».</p>
   </section>
 
   <section class="diapositiva">
-    <h2>Los 11 servicios del RPG</h2>
+    <h2>Los 9 servicios</h2>
     <table class="tabla" style="font-size: calc(var(--u) * 2.55)">
       <thead><tr><th>Método y ruta</th><th>Qué hace</th><th>Éxito</th><th>Errores</th></tr></thead>
       <tbody>
-        <tr><td><code>GET /grupo</code> · <code>GET /grupo/{n}</code></td><td>El grupo completo · un personaje</td><td class="resultado">200</td><td>400 · 404</td></tr>
-        <tr><td><code>PUT /grupo/{n}/arma</code></td><td>Equipa un arma del inventario</td><td class="resultado">200</td><td>400 · 404</td></tr>
-        <tr><td><code>GET /tienda</code></td><td>El catálogo</td><td class="resultado">200</td><td>—</td></tr>
-        <tr><td><code>POST /tienda/compras</code> · <code>/ventas</code></td><td>Comprar · vender un arma</td><td class="resultado">201 · 200</td><td>400 · 404 · 409</td></tr>
-        <tr><td><code>POST</code> · <code>GET</code> · <code>DELETE /combate</code></td><td>Empezar · ver · huir</td><td class="resultado">201 · 200 · 204</td><td>404 · 409</td></tr>
-        <tr><td><code>POST /combate/acciones</code></td><td>Actúa el personaje de turno</td><td class="resultado">200</td><td>400 · 404</td></tr>
-        <tr><td><code>GET /simulaciones?enemigo=golem&amp;n=1000</code></td><td>Simula combates en paralelo</td><td class="resultado">200</td><td>400</td></tr>
+        <tr><td><code>GET /menu</code></td><td>Productos con precio</td><td class="resultado">200</td><td>—</td></tr>
+        <tr><td><code>POST /pedidos</code></td><td>Pedido nuevo con el siguiente turno</td><td class="resultado">201</td><td>400 · 404 · 409</td></tr>
+        <tr><td><code>GET /pedidos</code> · <code>?estado=listo</code></td><td>Todos, o filtrados por estado</td><td class="resultado">200</td><td>—</td></tr>
+        <tr><td><code>GET /pedidos/{turno}</code></td><td>Un pedido</td><td class="resultado">200</td><td>400 · 404</td></tr>
+        <tr><td><code>POST /pedidos/{turno}/productos</code></td><td>Agregar a un pendiente</td><td class="resultado">200</td><td>400 · 404 · 409</td></tr>
+        <tr><td><code>PUT /pedidos/{turno}/estado</code></td><td>pendiente → listo → entregado</td><td class="resultado">200</td><td>400 · 404 · 409</td></tr>
+        <tr><td><code>DELETE /pedidos/{turno}</code></td><td>Cancelar un pendiente</td><td class="resultado">204</td><td>404 · 409</td></tr>
+        <tr><td><code>GET /pantalla</code> · <code>GET /resumen</code></td><td>Turnos listos · ventas del día</td><td class="resultado">200</td><td>—</td></tr>
       </tbody>
     </table>
+    <p class="nota">El trabajo final pide al menos 8 servicios distintos con JSON: esta tabla, en tu README, es la forma de documentarlos.</p>
   </section>
 
   <section class="diapositiva">
     <h2>El estado compartido y su Mutex</h2>
     <div class="dos-columnas" style="grid-template-columns: 1.35fr 1fr">
-      <pre class="compacto" style="font-size: calc(var(--u) * 2.2)"><code>type Juego struct {
-<span class="clave">    mu     sync.Mutex</span>
-    grupo  *grupo.Grupo
-    tienda *tienda.Tienda // ...
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.2)"><code>type Local struct {
+<span class="clave">    mu        sync.Mutex</span>
+    pedidos   map[int]*pedido.Pedido // turno → pedido
+    siguiente int                    // 0..99
 }
 
-func (j *Juego) comprar(w http.ResponseWriter,
-    r *http.Request) {
-    var pedido pedidoCompra
-    if err := leerJSON(r, &amp;pedido); err != nil {
-        responderError(w, err) // 400
-        return
+func (l *Local) Crear(cliente string,
+    items []Item) (Vista, error) {
+<span class="clave">    l.mu.Lock()</span>
+<span class="clave">    defer l.mu.Unlock()</span>
+    if p, ok := l.pedidos[l.siguiente]; ok &amp;&amp;
+        p.Estado() != pedido.Entregado {
+        return Vista{}, ErrSinTurnos       // 409
     }
-<span class="clave">    j.mu.Lock()</span>
-<span class="clave">    defer j.mu.Unlock()</span>
-    art, err := j.tienda.Comprar(j.grupo, pedido.Producto-1)
-    if err != nil {
-        responderError(w, err) // 404 o 409
-        return
-    }
-    responderJSON(w, http.StatusCreated, ...) // 201
+    p, err := pedido.New(l.siguiente, cliente)
+    ...
+    l.pedidos[l.siguiente] = p
+    l.siguiente = (l.siguiente + 1) % 100  // 99 → 00
+    return vista(p), nil                   // una copia
 }</code></pre>
       <ul class="ideas compactas">
-        <li data-paso="1"><span>Una partida y muchas solicitudes, cada una en su goroutine: el grupo es un dato compartido.</span></li>
-        <li data-paso="2"><span>Todos los handlers que leen o cambian el juego toman el Mutex. Leer sin él también es una carrera.</span></li>
-        <li data-paso="3"><span><code>defer</code> libera el candado aunque haya un <code>return</code> temprano.</span></li>
-        <li data-paso="4"><span>El JSON se lee <strong>antes</strong> del Mutex: nadie espera a un cuerpo lento.</span></li>
+        <li data-paso="1"><span>Cada solicitud es una goroutine: dos pedidos a la vez leerían el mismo <code>siguiente</code> y tendrían el <strong>mismo turno</strong>.</span></li>
+        <li data-paso="2"><span>El Mutex vive en <code>Local</code> y lo toman <strong>todos</strong> sus métodos, también los que solo leen.</span></li>
+        <li data-paso="3"><span>Devuelve una copia (<code>Vista</code>), nunca el <code>*Pedido</code>: nadie lo lee sin el candado.</span></li>
+        <li data-paso="4"><span>El turno vuelve a 00 después del 99, pero solo si ese pedido ya se entregó.</span></li>
       </ul>
     </div>
   </section>
@@ -589,170 +588,151 @@ func (j *Juego) comprar(w http.ResponseWriter,
   <section class="diapositiva">
     <h2>Errores de Go, códigos de HTTP</h2>
     <div class="dos-columnas" style="grid-template-columns: 1.35fr 1fr">
-      <pre class="compacto" style="font-size: calc(var(--u) * 2.35)"><code>func responderError(w http.ResponseWriter, err error) {
-    codigo := http.StatusBadRequest  // 400
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.3)"><code>func responderError(w http.ResponseWriter, err error) {
+    codigo := http.StatusBadRequest // 400
     switch {
-<span class="clave">    case errors.Is(err, grupo.ErrIndiceInvalido),</span>
-        errors.Is(err, tienda.ErrProductoInexistente):
+<span class="clave">    case errors.Is(err, local.ErrPedidoInexistente),</span>
+        errors.Is(err, menu.ErrProductoInexistente):
         codigo = http.StatusNotFound // 404
-<span class="clave">    case errors.Is(err, grupo.ErrMonedasInsuficientes):</span>
+<span class="clave">    case errors.Is(err, local.ErrSinTurnos),</span>
+        errors.Is(err, pedido.ErrPedidoCerrado),
+        errors.Is(err, pedido.ErrTransicion):
         codigo = http.StatusConflict // 409
     }
-    responderJSON(w, codigo,
+    responder(w, codigo,
         map[string]string{"error": err.Error()})
 }</code></pre>
       <ul class="ideas compactas">
-        <li data-paso="1"><span>Los errores con nombre de la semana 5 sirven ahora para elegir el código. <code>errors.Is</code> los reconoce aunque vengan envueltos desde otro paquete.</span></li>
-        <li data-paso="2"><span>El cliente recibe el código y un JSON con el mensaje: <code>{"error": "necesitas 200 y tienes 85: monedas insuficientes"}</code>.</span></li>
+        <li data-paso="1"><span>Cada paquete define sus errores con nombre; <code>errors.Is</code> los reconoce aunque vengan envueltos con <code>%w</code>.</span></li>
+        <li data-paso="2"><span>404: no existe. 409: choca con el estado actual (saltar de pendiente a entregado). 400: datos inválidos.</span></li>
       </ul>
     </div>
   </section>
 
   <section class="diapositiva">
-    <h2>Por qué hay structs aparte para el JSON</h2>
+    <h2>Una interfaz, tres productos</h2>
     <div class="dos-columnas">
-      <div>
-        <pre class="compacto" style="font-size: calc(var(--u) * 2.45)"><code>datos, _ := json.Marshal(j.grupo)
-fmt.Println(string(datos))
-<span class="clave">// {}</span></code></pre>
-        <p data-paso="1">Desde la semana 5, <code>Grupo</code> y <code>Personaje</code> tienen <strong>todos</strong> sus campos en minúscula para protegerlos. JSON no los ve: sale <code>{}</code>. Lo comprueba <code>TestCamposNoExportados</code>.</p>
-      </div>
-      <div>
-        <pre class="compacto" style="font-size: calc(var(--u) * 2.3)"><code>type PersonajeJSON struct {
-    Nombre   string `json:"nombre"`
-    Vida     int    `json:"vida"`
-    VidaMax  int    `json:"vidaMax"`
-    ...
-<span class="clave">    Hechizos []HechizoJSON</span>
-<span class="clave">        `json:"hechizos,omitempty"`</span>
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.3)"><code>type Producto interface {
+    Codigo() string
+    Nombre() string
+<span class="clave">    Precio() int        // en centavos</span>
+    Categoria() Categoria
+}
+
+// Pollo, Bebida y Extra la cumplen sin declararlo
+
+func (p *Pedido) Total() int {
+    total := 0
+    for _, l := range p.lineas {
+<span class="clave">        total += l.Producto.Precio() * l.Cantidad</span>
+    }
+    return total
 }</code></pre>
-        <p data-paso="2">La solución no es exportar los campos (se pierde la encapsulación), sino armar un struct de transporte con los <em>getters</em>. Con <code>omitempty</code>, el guerrero no trae la clave <code>hechizos</code>.</p>
-      </div>
+      <ul class="ideas compactas">
+        <li data-paso="1"><span><strong>Polimorfismo:</strong> el total no sabe si es pollo, bebida o extra. Agregar un producto nuevo no toca <code>Pedido</code>.</span></li>
+        <li data-paso="2"><span><strong>Centavos en <code>int</code>:</strong> con <code>float64</code>, 0,1 + 0,2 no da exactamente 0,3. El JSON los muestra en dólares.</span></li>
+        <li data-paso="3"><span><strong>Encapsulación:</strong> el estado solo cambia con <code>Avanzar</code>, que no deja saltarse pasos.</span></li>
+      </ul>
     </div>
   </section>
 
   <section class="diapositiva">
     <h2>En vivo: el servidor y sus pruebas</h2>
-    <div class="dos-columnas" style="grid-template-columns: 1.3fr 1fr">
-      <pre class="compacto" style="font-size: calc(var(--u) * 2.2)"><code>$ go run . -web :8080
-$ curl -X POST localhost:8080/tienda/compras \
-       -d '{"producto": 8}'
-<span class="clave">201 {"compraste":{"nombre":"Poción",…},"monedas":85}</span>
-$ curl -X POST localhost:8080/tienda/compras \
-       -d '{"producto": 3}'
-<span class="clave">409 {"error":"… tienes 85: monedas insuficientes"}</span>
-$ curl -X DELETE localhost:8080/tienda
-<span class="clave">405 Method Not Allowed</span>
+    <div class="dos-columnas" style="grid-template-columns: 1.4fr 1fr">
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.1)"><code>$ go run .
+$ curl -X POST localhost:8080/pedidos -d '{"cliente": "Ana",
+  "productos": [{"codigo": "medio", "cantidad": 1},
+                {"codigo": "cola", "cantidad": 2}]}'
+<span class="clave">201 {"turno":"00","cliente":"Ana",…,"total":10.5}</span>
+$ curl -X PUT localhost:8080/pedidos/00/estado \
+       -d '{"estado": "entregado"}'
+<span class="clave">409 {"error":"turno 00: de pendiente a entregado: …"}</span>
+$ curl localhost:8080/pantalla
+<span class="clave">200 {"listos":["00"],"enPreparar":[]}</span>
 
 $ go test ./...
-ok  rpg/combate · rpg/servidor · rpg/simulacion</code></pre>
+ok  pollos/api · pollos/pedido</code></pre>
       <ul class="ideas compactas">
-        <li data-paso="1"><span><code>combate/dano_test.go</code>: prueba unitaria de tabla para <code>CalcularDano</code>, una función pura.</span></li>
-        <li data-paso="2"><span><code>servidor_test.go</code>: una tabla con 15 solicitudes y su código esperado, un combate completo por HTTP y <code>NewServer</code> + <code>http.Get</code>.</span></li>
-        <li data-paso="3"><span>Respuestas verificadas con el servidor real (semilla 42). En Windows, usa Git Bash o <code>curl.exe</code>.</span></li>
+        <li data-paso="1"><span><strong>Unitarias</strong> (<code>pedido</code>): turno «07», total con centavos y transiciones de estado.</span></li>
+        <li data-paso="2"><span><strong>De servicios</strong> (<code>api</code>): 18 solicitudes con su código esperado, y <code>NewServer</code> + <code>http.Get</code>.</span></li>
+        <li data-paso="3"><span>Respuestas verificadas con el servidor real. En Windows, Git Bash o <code>curl.exe</code>.</span></li>
       </ul>
     </div>
   </section>
 
   <section class="diapositiva">
-    <h2>500 compras a la vez</h2>
+    <h2>100 clientes piden a la vez</h2>
     <div class="dos-columnas" style="grid-template-columns: 1.3fr 1fr">
-      <pre class="compacto" style="font-size: calc(var(--u) * 2.25)"><code>j := nuevoJuego(t, 10_000) // 10 000 monedas
-<span class="clave">var wg sync.WaitGroup</span>
-codigos := make(chan int, 500)
-for i := 0; i &lt; 500; i++ {
+      <pre class="compacto" style="font-size: calc(var(--u) * 2.25)"><code><span class="clave">var wg sync.WaitGroup</span>
+turnos := make(chan string, 100)
+for i := 0; i &lt; 100; i++ {
 <span class="clave">    wg.Add(1)</span>
 <span class="clave">    go func() {</span>
         defer wg.Done()
-        // POST /tienda/compras {"producto": 8}
-        codigos &lt;- rec.Code
+        // POST /pedidos: 1/4 de pollo
+        turnos &lt;- p.Turno
     }()
 }
 <span class="clave">wg.Wait()</span>
-close(codigos)
-// quiero 500 compras, 2500 monedas,
-// 502 pociones (la Poción cuesta 15)</code></pre>
+close(turnos)
+// quiero 100 turnos distintos, 00 a 99</code></pre>
       <table class="tabla" data-paso="1">
-        <thead><tr><th>Ejecución</th><th>Monedas</th><th>Pociones</th></tr></thead>
+        <thead><tr><th>Ejecución</th><th>Resultado</th></tr></thead>
         <tbody>
-          <tr><td>Con Mutex</td><td class="resultado">2500</td><td class="resultado">502</td></tr>
-          <tr><td>Sin Mutex, 1</td><td class="resultado">2740</td><td class="resultado">482</td></tr>
-          <tr><td>Sin Mutex, 2</td><td class="resultado">2695</td><td class="resultado">462</td></tr>
-          <tr><td>Sin Mutex, 3</td><td class="resultado">2575</td><td class="resultado">493</td></tr>
+          <tr><td>Con Mutex</td><td class="resultado">100 turnos distintos</td></tr>
+          <tr><td>Sin Mutex (6 de 6)</td><td class="resultado">fatal error: concurrent map writes</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="nota" data-paso="2">Sin Mutex, las 500 responden 201, pero se cobra de menos y se pierden pociones: dos goroutines leyeron el mismo saldo o hicieron <code>append</code> a la vez. Cambia en cada ejecución. Pruébalo: comenta el Mutex de <code>comprar</code> y ejecuta <code>go test -count=1 -run Simultaneas ./servidor</code>.</p>
+    <p class="nota" data-paso="2">Sin el Mutex, dos goroutines escriben el mismo <code>map</code> a la vez y Go detiene el programa. Pruébalo: comenta el Mutex de <code>Crear</code> y ejecuta <code>go test -count=1 -run Simultaneos ./api</code>. Es la demostración de concurrencia que pide el video.</p>
   </section>
 
   <section class="diapositiva">
-    <h2>El simulador: goroutines, canales y WaitGroup juntos</h2>
-    <div class="dos-columnas" style="grid-template-columns: 1.35fr 1fr">
-      <pre class="compacto" style="font-size: calc(var(--u) * 2.05); line-height: 1.38"><code>trabajos := make(chan int)            // sin búfer
-resultados := make(chan combateJugado, w)
-var wg sync.WaitGroup
-for k := 0; k &lt; w; k++ {              // 1. trabajadores
-    wg.Add(1)
-<span class="clave">    go func() {</span>
-        defer wg.Done()
-<span class="clave">        for i := range trabajos {</span>
-            resultados &lt;- jugar(tipo, semilla, i)
-        }
-    }()
-}
-go func() {                           // 2. repartidor
-    for i := 0; i &lt; n; i++ { trabajos &lt;- i }
-<span class="clave">    close(trabajos)</span>
-}()
-go func() {                           // 3. cierre
-    wg.Wait()
-<span class="clave">    close(resultados)</span>
-}()
-<span class="clave">for c := range resultados { … }       // 4. suma</span></code></pre>
+    <h2>Un escenario de aceptación</h2>
+    <div class="dos-columnas" style="grid-template-columns: 1fr 1.1fr">
+      <ol style="font-size: calc(var(--u) * 3)">
+        <li data-paso="1">Ana pide 1/2 pollo y 2 colas: turno <strong>00</strong>, <strong>$10,50</strong>.</li>
+        <li data-paso="2">Agrega papas medianas: <strong>$12,50</strong>.</li>
+        <li data-paso="3">La cocina lo marca listo: sale en la pantalla.</li>
+        <li data-paso="4">Ana lo retira: el resumen suma <strong>$12,50</strong>.</li>
+      </ol>
       <ul class="ideas compactas">
-        <li data-paso="1"><span>Cada combate es independiente: <code>w</code> goroutines los juegan a la vez.</span></li>
-        <li data-paso="2"><span><code>close(trabajos)</code> hace terminar el <code>for range</code> de cada trabajador.</span></li>
-        <li data-paso="3"><span>Cuando todos llaman a <code>Done</code>, se cierra <code>resultados</code> y termina la suma.</span></li>
-        <li data-paso="4"><span>Una sola goroutine suma: no hay dato compartido y <strong>no hace falta Mutex</strong>.</span></li>
+        <li data-paso="5"><span>Se escribe como los pasos de un usuario y se prueba de punta a punta: <code>TestAceptacionPedidoCompleto</code>.</span></li>
+        <li data-paso="5"><span>Otro: con los 100 turnos ocupados, el pedido 101 da 409; entregado el 00, el siguiente recibe el 00.</span></li>
+        <li data-paso="5"><span>El criterio de pruebas pide unitarias, de servicios <strong>y</strong> de aceptación, con errores encontrados y limitaciones.</span></li>
       </ul>
     </div>
   </section>
 
   <section class="diapositiva">
-    <h2>Lo que dice el simulador</h2>
-    <div class="dos-columnas">
-      <table class="tabla">
-        <thead><tr><th>Contra 3…</th><th>Estrategia «auto»</th><th>Solo atacar</th></tr></thead>
-        <tbody>
-          <tr><td>Slimes</td><td class="resultado">100 %</td><td class="resultado">100 %</td></tr>
-          <tr><td>Esqueletos</td><td class="resultado">100 %</td><td class="resultado">100 %</td></tr>
-          <tr><td>Lobos helados</td><td class="resultado">100 %</td><td class="resultado">100 %</td></tr>
-          <tr><td>Gólems</td><td class="resultado">100 %</td><td class="resultado">0 %</td></tr>
-          <tr><td>Espectros</td><td class="resultado">100 %</td><td class="resultado">0 %</td></tr>
-        </tbody>
-      </table>
-      <ul class="ideas compactas">
-        <li data-paso="1"><span>10 000 combates por casilla, semilla 7. Gólems (físico ×0,5) y espectros (inmunes al físico) solo caen con magia.</span></li>
-        <li data-paso="2"><span>100 000 combates contra gólems: ≈ 3,4 s con 1 goroutine y ≈ 1,4 s con 4, en un equipo de 4 núcleos. El tiempo cambia en cada ejecución; el resultado, no.</span></li>
-        <li data-paso="3"><span>Con 1 o con 8 goroutines da exactamente lo mismo: cada combate usa su propia semilla y su propio generador de azar. Lo comprueba una prueba.</span></li>
-      </ul>
-    </div>
+    <h2>Cómo cubre la rúbrica</h2>
+    <table class="tabla" style="font-size: calc(var(--u) * 2.5)">
+      <thead><tr><th>Criterio</th><th>Evidencia en la pollería</th></tr></thead>
+      <tbody>
+        <tr><td>Desarrollo de tema</td><td>Alcance acotado y justificado; las cuatro unidades a la vista (tabla del README)</td></tr>
+        <tr><td>Análisis de software</td><td>9 servicios con JSON de entrada y salida; diagrama de clases en mermaid, igual al código</td></tr>
+        <tr><td>Resultados</td><td>Video: los 9 servicios con <code>curl</code> y la prueba de los 100 pedidos</td></tr>
+        <tr><td>Implicaciones y limitaciones</td><td>Unitarias, de servicios, de aceptación y de concurrencia; errores encontrados; limitaciones</td></tr>
+        <tr><td>Toma de decisiones</td><td>Por qué una interfaz, centavos, Mutex en <code>Local</code> y copias</td></tr>
+        <tr><td>Argumento principal</td><td>Presentación con conclusión: pros y contras del diseño</td></tr>
+      </tbody>
+    </table>
   </section>
 
   <section class="diapositiva">
     <h2>Tu turno: predice el código de estado</h2>
-    <p class="nota">El servidor acaba de arrancar: ningún combate todavía. Escribe en el chat qué código responde cada una.</p>
+    <p class="nota">La pollería acaba de abrir: ningún pedido todavía. Escribe en el chat qué código responde cada una, en orden.</p>
     <table class="tabla">
       <thead><tr><th>Solicitud</th><th>Respuesta</th></tr></thead>
       <tbody>
-        <tr><td><code>GET /grupo/3</code></td><td class="resultado" data-paso="1">200 · Morgana</td></tr>
-        <tr><td><code>POST /tienda/compras</code> con <code>{"producto": "uno"}</code></td><td class="resultado" data-paso="1">400 · texto donde va un número</td></tr>
-        <tr><td><code>POST /combate/acciones</code> con <code>{"accion": "atacar", "objetivo": 1}</code></td><td class="resultado" data-paso="1">404 · no hay un combate en curso</td></tr>
-        <tr><td><code>GET /tienda/compras</code></td><td class="resultado" data-paso="1">405 · esa ruta solo acepta POST</td></tr>
+        <tr><td><code>POST /pedidos</code> con <code>{"cliente": "Luis", "productos": [{"codigo": "pato", "cantidad": 1}]}</code></td><td class="resultado" data-paso="1">404 · no está en el menú</td></tr>
+        <tr><td><code>GET /pedidos/abc</code></td><td class="resultado" data-paso="1">400 · el turno no es un número</td></tr>
+        <tr><td><code>DELETE /pedidos/00</code> cuando el 00 ya está listo</td><td class="resultado" data-paso="1">409 · solo se cancela un pendiente</td></tr>
+        <tr><td><code>PATCH /menu</code></td><td class="resultado" data-paso="1">405 · <code>/menu</code> solo acepta GET</td></tr>
       </tbody>
     </table>
     <div class="consigna-pie">
-      <p class="nota">Compruébalo con <code>go run . -web :8080</code> en <code>proyecto-rpg</code>.</p>
+      <p class="nota">Compruébalo con <code>go run .</code> en <code>proyecto-pollos</code>.</p>
       <button class="temporizador" type="button" data-minutos="4" aria-label="Temporizador de la consigna"></button>
     </div>
   </section>
@@ -803,8 +783,8 @@ go func() {                           // 3. cierre
     <p>Mismo enlace del chat. Anónimo, tres minutos. Ya no es intuición: piensa con lo que vimos hoy.</p>
     <ol>
       <li>Un equipo de 4 núcleos ejecuta 1000 goroutines que solo calculan. ¿Cuántas avanzan exactamente al mismo tiempo?</li>
-      <li>El simulador del RPG cuenta victorias desde muchas goroutines y no usa Mutex. ¿Por qué no tiene condición de carrera?</li>
-      <li>Quitas el Mutex solo de <code>verGrupo</code>, que únicamente lee. ¿Sigue habiendo riesgo?</li>
+      <li>Sin el Mutex, dos clientes piden a la vez en la pollería. ¿Qué puede pasar con sus turnos?</li>
+      <li>Quitas el Mutex solo de <code>Ver</code>, que únicamente lee un pedido. ¿Sigue habiendo riesgo?</li>
       <li>En una palabra: ¿qué te llevas del curso?</li>
     </ol>
     <ul class="ideas compactas" data-paso="1">
@@ -820,7 +800,7 @@ go func() {                           // 3. cierre
         <tr data-paso="1"><td>Funciones exportadas sin comentario de documentación</td><td class="resultado">19</td><td>Un comentario que empiece con el nombre: <code>// Comprar cobra al grupo y…</code></td></tr>
         <tr data-paso="2"><td>Decisiones de diseño sin justificar, sobre todo el receptor de valor o puntero</td><td class="resultado">13</td><td>En el README: por qué cada receptor, y por qué slice o map, con tu código</td></tr>
         <tr data-paso="3"><td>Interfaz con una sola implementación, sin interfaz o que el programa no usa</td><td class="resultado">8</td><td>Dos o más tipos que la cumplan, usados a través de la interfaz</td></tr>
-        <tr data-paso="4"><td>Colecciones en variables globales con funciones sueltas</td><td class="resultado">7</td><td>Un struct que las administre, con métodos (como <code>Juego</code> en el RPG)</td></tr>
+        <tr data-paso="4"><td>Colecciones en variables globales con funciones sueltas</td><td class="resultado">7</td><td>Un struct que las administre, con métodos (como <code>Local</code> en la pollería)</td></tr>
         <tr data-paso="5"><td>Errores de constructores y registros descartados con <code>_</code></td><td class="resultado">5</td><td>Revisar el <code>err</code>: si la validación falla, no registrar un <code>nil</code></td></tr>
         <tr data-paso="6"><td>El repositorio no compila o no es un proyecto de Go</td><td class="resultado">5</td><td>Antes de entregar: <code>go build ./...</code> y <code>go vet ./...</code> desde la raíz</td></tr>
       </tbody>
@@ -832,18 +812,18 @@ go func() {                           // 3. cierre
     <h2>Checklist de tu trabajo final</h2>
     <ul class="ideas">
       <li><span>Al menos 8 servicios distintos que reciben y responden JSON, con los códigos de estado correctos.</span></li>
-      <li><span>Estado compartido protegido (Mutex o canales) y una demostración con solicitudes simultáneas, como <code>TestComprasSimultaneas</code>.</span></li>
+      <li><span>Estado compartido protegido (Mutex o canales) y una demostración con solicitudes simultáneas, como <code>TestCienPedidosSimultaneos</code>.</span></li>
       <li><span>Pruebas unitarias, de servicios (<code>httptest</code>) y escenarios de aceptación, con errores encontrados y cómo los corregiste.</span></li>
       <li><span>Diagrama de clases, informe y video con presentación, demostración y conclusión.</span></li>
     </ul>
-    <p class="nota">Vence el domingo 13 de diciembre. Guía completa y rúbrica: <a href="../ver.html?f=entregas/ecd.md">Evaluación en Contacto con el Docente</a>. El RPG es un ejemplo para leer: tu proyecto sigue siendo tu propio sistema. ¿Dudas? Este es el momento.</p>
+    <p class="nota">Vence el domingo 13 de diciembre. Guía completa y rúbrica: <a href="../ver.html?f=entregas/ecd.md">Evaluación en Contacto con el Docente</a>. La pollería es un ejemplo para leer: tu proyecto sigue siendo tu propio sistema. ¿Dudas? Este es el momento.</p>
   </section>
 
   <section class="diapositiva">
     <h2>Gracias por este curso</h2>
     <ul class="cierre-lista">
       <li><span class="que">Domingo 13 dic</span><span>Aprendizaje Práctico de la semana 7 (los dos cuestionarios) y Evaluación en Contacto con el Docente.</span></li>
-      <li><span class="que">Si ves la grabación</span><span>En <code>proyecto-rpg</code>, agrega <code>POST /posada</code> (cobra 20 monedas y recupera al grupo; ¿qué código si no alcanza?) con su prueba en <code>httptest</code>. Más práctica: los ejemplos atómicos que no alcanzamos a ver (<code>ejemplos/atomicos</code>). Luego comenta el Mutex de <code>comprar</code>, ejecuta varias veces <code>go test -count=1 -run Simultaneas ./servidor</code> y explica por qué cambian los números.</span></li>
+      <li><span class="que">Si ves la grabación</span><span>En <code>proyecto-pollos</code>, agrega <code>GET /pedidos/{turno}/total</code> o un producto nuevo al menú, con su prueba en <code>httptest</code>. Luego comenta el Mutex de <code>Crear</code>, ejecuta <code>go test -count=1 -run Simultaneos ./api</code> y explica el error. Más práctica: los ejemplos atómicos que no alcanzamos a ver (<code>ejemplos/atomicos</code>).</span></li>
       <li><span class="que">Lo que te llevas</span><span>Un sistema propio en Go que creció de funciones a servicios web concurrentes.</span></li>
     </ul>
   </section>

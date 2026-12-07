@@ -27,7 +27,10 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /mochila/{n}", verObjeto)
 
-	for _, s := range [][2]string{{"GET", "/mochila/2"}, {"GET", "/mochila/7"}, {"DELETE", "/mochila/2"}, {"GET", "/posada"}} {
+	solicitudes := [][2]string{
+		{"GET", "/mochila/2"}, {"GET", "/mochila/7"}, {"DELETE", "/mochila/2"}, {"GET", "/posada"},
+	}
+	for _, s := range solicitudes {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(s[0], s[1], nil))
 		fmt.Printf("%-6s %-11s → %d %s", s[0], s[1], rec.Code, rec.Body.String())
